@@ -1,0 +1,2061 @@
+/* COF 实验室工作台扩展模块：
+ *   1. 3D 晶体孔道预览（按需懒加载离线 3Dmol-min.js + cif.js，超胞 1×1×1 / 2×2×1 / 2×2×3）
+ *   2. 模拟 PXRD 迷你预览 & 实测叠加对比工作台（Cu Kα, λ = 1.54184 Å）
+ *   3. 稀土/COF 荧光光谱自动标峰 + 比率诊断 + CIE 1931 色度图工作台
+ *
+ * 依赖全局：MONOMERS, PCBC_RECIPES, PXRD_DB（可选降级）, showToast, escHtml, copyText,
+ *           loadCifDb, downloadCif, currentTheme, S（运行期获取）
+ */
+(function(global){
+  'use strict';
+
+  const LAMBDA_CUKA = 1.54184;
+  const _esc = s => (typeof escHtml === 'function' ? escHtml(s)
+    : String(s ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'));
+  const _toast = m => { if (typeof showToast === 'function') showToast(m); };
+  const _theme = () => (typeof currentTheme === 'function' ? currentTheme() : 'dark');
+  const _copy = (t, cb) => {
+    if (typeof copyText === 'function') copyText(t, cb);
+    else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(()=>cb&&cb(true)).catch(()=>cb&&cb(false));
+  };
+  const _pxrdDb = () => (typeof PXRD_DB !== 'undefined' ? PXRD_DB : global.PXRD_DB) || {};
+  const _cifDb = () => (typeof CIF_DB !== 'undefined' ? CIF_DB : global.CIF_DB) || {};
+  const _monomers = () => (typeof MONOMERS !== 'undefined' ? MONOMERS : global.MONOMERS) || [];
+  const _recipes = () => (typeof PCBC_RECIPES !== 'undefined' ? PCBC_RECIPES : global.PCBC_RECIPES) || {};
+
+  function triggerBlobDownload(blob, filename){
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 5000);
+  }
+
+  /* ========================================================================
+   * 0. 通用两列科学数据解析器（PXRD 实测谱 + 荧光光谱共用）
+   * ======================================================================== */
+  function parseTwoColData(text){
+    const lines = String(text || '').split(/\r?\n/);
+    const numRe = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+    const raw = [];
+    let skipped = 0;
+    for (const ln of lines){
+      const t = ln.trim();
+      if (!t) continue;
+      if (/^(#|;|\/\/|%|'|data_|_)/.test(t)){ skipped++; continue; }
+      const parts = t.split(/[\s,;\t|，]+/).filter(Boolean);
+      if (parts.length < 2){ skipped++; continue; }
+      if (!numRe.test(parts[0]) || !numRe.test(parts[1])){ skipped++; continue; }
+      const x = Number(parts[0]), y = Number(parts[1]);
+      if (!Number.isFinite(x) || !Number.isFinite(y)){ skipped++; continue; }
+      raw.push({ x, y });
+    }
+    raw.sort((a, b) => a.x - b.x);
+    const pts = [];
+    for (const p of raw){
+      const prev = pts[pts.length - 1];
+      if (prev && Math.abs(prev.x - p.x) < 1e-6){
+        prev._n = (prev._n || 1) + 1;
+        prev.y = prev.y + (p.y - prev.y) / prev._n;
+      } else {
+        pts.push({ x: p.x, y: p.y, _n: 1 });
+      }
+    }
+    for (const p of pts) delete p._n;
+    const minX = pts.length ? pts[0].x : 0;
+    const maxX = pts.length ? pts[pts.length - 1].x : 0;
+    let minY = Infinity, maxY = -Infinity;
+    for (const p of pts){ if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y; }
+    if (!pts.length){ minY = 0; maxY = 0; }
+    return { pts, skipped, minX, maxX, minY, maxY };
+  }
+
+  /* ========================================================================
+   * 1. 3D 晶体孔道预览（懒加载 3Dmol-min.js + 超胞展开）
+   * ======================================================================== */
+  function load3Dmol(){
+    if (global.$3Dmol) return Promise.resolve();
+    if (load3Dmol.p) return load3Dmol.p;
+    load3Dmol.p = new Promise((ok, no)=>{
+      const s = document.createElement('script');
+      s.src = '3Dmol-min.js?v=254';
+      s.onload = () => (global.$3Dmol ? ok() : no(new Error('3Dmol-min.js 载入但 $3Dmol 未定义')));
+      s.onerror = () => no(new Error('3Dmol-min.js 加载失败（文件缺失或网络异常）'));
+      document.head.appendChild(s);
+    }).catch(e=>{
+      load3Dmol.p = null;
+      throw e;
+    });
+    return load3Dmol.p;
+  }
+
+  function expandCifSupercell(raw, na, nb, nc){
+    na = Math.max(1, na | 0);
+    nb = Math.max(1, nb | 0);
+    nc = Math.max(1, nc | 0);
+    if (na === 1 && nb === 1 && nc === 1) return raw;
+
+    const lines = String(raw || '').split(/\r?\n/);
+    const out = [];
+    let i = 0;
+    while (i < lines.length){
+      const ln = lines[i];
+      const mCell = ln.match(/^(_cell_length_([abc])\s+)([+-]?\d+(?:\.\d+)?)/);
+      if (mCell){
+        const mul = mCell[2] === 'a' ? na : mCell[2] === 'b' ? nb : nc;
+        out.push(mCell[1] + (parseFloat(mCell[3]) * mul).toFixed(6));
+        i++;
+        continue;
+      }
+      if (/^\s*loop_\s*$/.test(ln)){
+        let j = i + 1;
+        const headers = [];
+        while (j < lines.length && /^\s*_/.test(lines[j])){
+          headers.push(lines[j].trim());
+          j++;
+        }
+        const isAtomLoop = headers.some(h => h === '_atom_site_fract_x');
+        if (!isAtomLoop){
+          for (let k = i; k < j; k++) out.push(lines[k]);
+          i = j;
+          continue;
+        }
+        out.push(lines[i]);
+        for (let k = i + 1; k < j; k++) out.push(lines[k]);
+
+        const iSym = headers.indexOf('_atom_site_type_symbol');
+        const iLbl = headers.indexOf('_atom_site_label');
+        const iFx = headers.indexOf('_atom_site_fract_x');
+        const iFy = headers.indexOf('_atom_site_fract_y');
+        const iFz = headers.indexOf('_atom_site_fract_z');
+        const iChg = headers.indexOf('_atom_site_charge');
+
+        const baseAtoms = [];
+        while (j < lines.length){
+          const row = lines[j].trim();
+          if (!row || /^(_|loop_|data_|#)/.test(row)) break;
+          const tok = row.split(/\s+/);
+          if (tok.length >= Math.max(iFx, iFy, iFz) + 1){
+            const elem = iSym >= 0 ? tok[iSym] : tok[0].replace(/\d+$/, '');
+            baseAtoms.push({
+              elem,
+              fx: parseFloat(tok[iFx]),
+              fy: parseFloat(tok[iFy]),
+              fz: parseFloat(tok[iFz]),
+              chg: iChg >= 0 && tok[iChg] != null ? tok[iChg] : '0.00000'
+            });
+          }
+          j++;
+        }
+
+        let seq = 0;
+        for (let ic = 0; ic < nc; ic++){
+          for (let ib = 0; ib < nb; ib++){
+            for (let ia = 0; ia < na; ia++){
+              for (const at of baseAtoms){
+                const fx = ((at.fx + ia) / na).toFixed(9);
+                const fy = ((at.fy + ib) / nb).toFixed(9);
+                const fz = ((at.fz + ic) / nc).toFixed(9);
+                const rowOut = new Array(headers.length).fill('0');
+                if (iLbl >= 0) rowOut[iLbl] = `${at.elem}${seq++}`.padEnd(18);
+                if (iSym >= 0) rowOut[iSym] = at.elem.padEnd(5);
+                if (iFx >= 0) rowOut[iFx] = fx.padStart(12);
+                if (iFy >= 0) rowOut[iFy] = fy.padStart(12);
+                if (iFz >= 0) rowOut[iFz] = fz.padStart(12);
+                if (iChg >= 0) rowOut[iChg] = String(at.chg).padStart(9);
+                out.push(rowOut.join(' '));
+              }
+            }
+          }
+        }
+        i = j;
+        continue;
+      }
+      out.push(ln);
+      i++;
+    }
+    return out.join('\n');
+  }
+
+  const _m3d = {
+    key: null,
+    cell: [2, 2, 1],
+    style: 'stick',
+    hideH: true,
+    showBox: true,
+    view: 'pore',
+    viewer: null,
+    ready: false
+  };
+
+  function ensure3dDialogShell(){
+    const dlg = document.getElementById('mol3dDlg');
+    if (!dlg) return null;
+    if (dlg.dataset.built === '1') return dlg;
+    dlg.dataset.built = '1';
+    dlg.innerHTML = `
+      <div class="xdlg-hd">
+        <div class="xdlg-title">
+          <h3 id="mol3dTitle">3D 晶体孔道预览</h3>
+          <span class="xdlg-sub" id="mol3dMeta"></span>
+        </div>
+        <button type="button" class="cdlg-x" id="mol3dClose" aria-label="关闭">✕</button>
+      </div>
+      <div class="xdlg-bar" id="mol3dBar">
+        <div class="xgrp">
+          <span class="xglbl">超胞</span>
+          <button type="button" class="xbtn" data-sc="1,1,1">1×1×1</button>
+          <button type="button" class="xbtn on" data-sc="2,2,1">2×2×1</button>
+          <button type="button" class="xbtn" data-sc="2,2,3">2×2×3</button>
+        </div>
+        <div class="xgrp">
+          <span class="xglbl">视角</span>
+          <button type="button" class="xbtn on" data-vp="pore">沿 c 轴看孔道</button>
+          <button type="button" class="xbtn" data-vp="side">侧看 AA 堆叠</button>
+        </div>
+        <div class="xgrp">
+          <span class="xglbl">样式</span>
+          <button type="button" class="xbtn on" data-st="stick">棒状</button>
+          <button type="button" class="xbtn" data-st="bs">球棍</button>
+          <button type="button" class="xbtn" data-st="sphere">球体</button>
+        </div>
+        <div class="xgrp">
+          <button type="button" class="xbtn on" id="m3dHideH">隐藏 H</button>
+          <button type="button" class="xbtn on" id="m3dBox">晶胞框</button>
+          <button type="button" class="xbtn acc" id="m3dPng">保存 PNG</button>
+        </div>
+      </div>
+      <div class="mol3d-stage" id="mol3dStage">
+        <div class="mol3d-host" id="mol3dHost"></div>
+        <div class="mol3d-overlay" id="mol3dOverlay">正在按需载入 3D 引擎与骨架数据…</div>
+      </div>
+      <div class="xdlg-ft">
+        <span class="hint" style="margin:0">左键拖转 · 滚轮缩放 · 右键平移。层间距 c = 3.60 Å 为 pyCOFBuilder 默认值，仅供孔道与拓扑观察。</span>
+        <span class="mol3d-atoms" id="mol3dAtoms"></span>
+      </div>`;
+
+    dlg.querySelector('#mol3dClose').onclick = () => dlg.close();
+    dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+    dlg.querySelectorAll('[data-sc]').forEach(btn => {
+      btn.onclick = () => {
+        _m3d.cell = btn.dataset.sc.split(',').map(Number);
+        dlg.querySelectorAll('[data-sc]').forEach(b => b.classList.toggle('on', b === btn));
+        render3dModel();
+      };
+    });
+    dlg.querySelectorAll('[data-vp]').forEach(btn => {
+      btn.onclick = () => {
+        _m3d.view = btn.dataset.vp;
+        dlg.querySelectorAll('[data-vp]').forEach(b => b.classList.toggle('on', b === btn));
+        apply3dCamera();
+      };
+    });
+    dlg.querySelectorAll('[data-st]').forEach(btn => {
+      btn.onclick = () => {
+        _m3d.style = btn.dataset.st;
+        dlg.querySelectorAll('[data-st]').forEach(b => b.classList.toggle('on', b === btn));
+        apply3dStyle();
+      };
+    });
+    dlg.querySelector('#m3dHideH').onclick = () => {
+      _m3d.hideH = !_m3d.hideH;
+      dlg.querySelector('#m3dHideH').classList.toggle('on', _m3d.hideH);
+      apply3dStyle();
+    };
+    dlg.querySelector('#m3dBox').onclick = () => {
+      _m3d.showBox = !_m3d.showBox;
+      dlg.querySelector('#m3dBox').classList.toggle('on', _m3d.showBox);
+      render3dModel();
+    };
+    dlg.querySelector('#m3dPng').onclick = () => {
+      if (!_m3d.viewer) return;
+      try {
+        const uri = _m3d.viewer.pngURI();
+        const a = document.createElement('a');
+        a.href = uri;
+        a.download = (_m3d.key ? _m3d.key.replace('|', '_') : 'COF') + '_3D.png';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        _toast('已保存 3D 骨架 PNG 截图');
+      } catch(e){
+        _toast('截图导出失败：' + e.message);
+      }
+    };
+    return dlg;
+  }
+
+  function apply3dStyle(){
+    const v = _m3d.viewer;
+    if (!v) return;
+    const isLight = _theme() === 'light';
+    v.setBackgroundColor(isLight ? '#f8fafc' : '#0b0f17', 1);
+    const cColor = isLight ? '#475569' : '#cbd5e1';
+    const colors = {
+      C: cColor, H: isLight ? '#94a3b8' : '#64748b',
+      N: isLight ? '#2563eb' : '#60a5fa', O: isLight ? '#dc2626' : '#f87171',
+      S: isLight ? '#d97706' : '#fbbf24', B: '#f472b6', F: '#2dd4bf', Cl: '#4ade80', Br: '#fb923c'
+    };
+    const colorscheme = { prop: 'elem', map: colors };
+    let stObj;
+    if (_m3d.style === 'bs') stObj = { stick: { radius: 0.16, colorscheme }, sphere: { scale: 0.28, colorscheme } };
+    else if (_m3d.style === 'sphere') stObj = { sphere: { scale: 0.55, colorscheme } };
+    else stObj = { stick: { radius: 0.15, colorscheme } };
+
+    v.setStyle({}, {});
+    if (_m3d.hideH){
+      v.setStyle({ elem: 'H' }, { hidden: true });
+      v.setStyle({ not: { elem: 'H' } }, stObj);
+    } else {
+      v.setStyle({}, stObj);
+    }
+    v.render();
+  }
+
+  function apply3dCamera(){
+    const v = _m3d.viewer;
+    if (!v) return;
+    v.zoomTo();
+    if (_m3d.view === 'side'){
+      v.rotate(80, { x: 1, y: 0.12, z: 0 });
+      v.zoom(0.92);
+    } else {
+      v.zoom(0.96);
+    }
+    v.render();
+  }
+
+  function render3dModel(){
+    const rec = _recipes()[_m3d.key];
+    const overlay = document.getElementById('mol3dOverlay');
+    const atomsEl = document.getElementById('mol3dAtoms');
+    if (!rec || !_m3d.viewer) return;
+    const raw = _cifDb()[rec.name];
+    if (!raw){
+      if (overlay){ overlay.style.display = 'flex'; overlay.textContent = 'CIF 文本未找到'; }
+      return;
+    }
+    const [na, nb, nc] = _m3d.cell;
+    const cifTxt = expandCifSupercell(raw, na, nb, nc);
+    const v = _m3d.viewer;
+    v.clear();
+    const m = v.addModel(cifTxt, 'cif');
+    if (_m3d.showBox && m){
+      v.addUnitCell(m, {
+        box: { color: _theme() === 'light' ? '#0d9488' : '#2dd4bf', linewidth: 1.6 }
+      });
+    }
+    apply3dStyle();
+    apply3dCamera();
+    if (overlay) overlay.style.display = 'none';
+    if (atomsEl){
+      const totalAtoms = rec.n * na * nb * nc;
+      atomsEl.textContent = `${na}×${nb}×${nc} 超胞 · ${totalAtoms} 原子`;
+    }
+  }
+
+  async function open3dModal(key){
+    const rec = _recipes()[key];
+    if (!rec) return;
+    const dlg = ensure3dDialogShell();
+    if (!dlg) return;
+    _m3d.key = key;
+    const ms = key.split('|').map(id => _monomers().find(m => m.id === id)).filter(Boolean);
+    const pairLabel = ms.length === 2 ? `${ms[0].abbr} + ${ms[1].abbr}` : rec.name;
+    dlg.querySelector('#mol3dTitle').textContent = `${pairLabel} · 3D 晶体孔道`;
+    dlg.querySelector('#mol3dMeta').textContent = `${rec.sg} · ${rec.cell}`;
+    const overlay = dlg.querySelector('#mol3dOverlay');
+    overlay.style.display = 'flex';
+    overlay.innerHTML = '正在按需载入 3D 引擎与骨架数据…';
+    if (!dlg.open) dlg.showModal();
+
+    try{
+      const waitCif = typeof loadCifDb === 'function' ? loadCifDb() : Promise.resolve();
+      await Promise.all([load3Dmol(), waitCif]);
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const host = dlg.querySelector('#mol3dHost');
+      if (!_m3d.viewer){
+        const testC = document.createElement('canvas');
+        const hasGl = !!(testC.getContext('webgl2') || testC.getContext('webgl') || testC.getContext('experimental-webgl'));
+        if (!hasGl) throw new Error('当前浏览器环境未开启 WebGL 硬件渲染，请直接下载 CIF 后用 VESTA 查看');
+        _m3d.viewer = global.$3Dmol.createViewer(host, {
+          backgroundColor: _theme() === 'light' ? '#f8fafc' : '#0b0f17',
+          antialias: true
+        });
+      } else {
+        _m3d.viewer.resize();
+      }
+      render3dModel();
+    } catch(e){
+      overlay.style.display = 'flex';
+      overlay.innerHTML = `<div style="text-align:center;max-width:420px;line-height:1.7">
+        <div style="color:var(--r-tx);font-weight:600;margin-bottom:6px">3D 渲染未启动</div>
+        <div style="font-size:12px;color:var(--tx2);margin-bottom:10px">${_esc(e.message)}</div>
+        <button type="button" class="cifbtn" style="width:auto;display:inline-flex;padding:7px 14px" id="m3dFallbackCif">⤓ 直接下载 CIF</button>
+      </div>`;
+      const fb = overlay.querySelector('#m3dFallbackCif');
+      if (fb) fb.onclick = () => {
+        if (typeof downloadCif === 'function'){
+          const fakeBtn = document.createElement('button');
+          fakeBtn.dataset.cif = key;
+          downloadCif(fakeBtn);
+        }
+      };
+    }
+  }
+
+  /* ========================================================================
+   * 2. 模拟 PXRD 谱图生成 & 实测叠加对比工作台
+   * ======================================================================== */
+  function pxrdProfile(peaks, xMin, xMax, fwhm, nPts){
+    peaks = peaks || [];
+    fwhm = Math.max(0.05, Number(fwhm) || 0.35);
+    nPts = nPts || 600;
+    const step = (xMax - xMin) / (nPts - 1);
+    const xs = new Array(nPts);
+    const ys = new Float64Array(nPts);
+    const ln2_4 = 4 * Math.LN2;
+    const invH2 = 1 / (fwhm * fwhm);
+    const cutoff = Math.max(4, 7 * fwhm);
+
+    for (let i = 0; i < nPts; i++) xs[i] = xMin + i * step;
+    for (let k = 0; k < peaks.length; k++){
+      const x0 = peaks[k][0], amp = peaks[k][1];
+      if (x0 < xMin - cutoff || x0 > xMax + cutoff || amp <= 0) continue;
+      const i0 = Math.max(0, Math.floor((x0 - cutoff - xMin) / step));
+      const i1 = Math.min(nPts - 1, Math.ceil((x0 + cutoff - xMin) / step));
+      for (let i = i0; i <= i1; i++){
+        const dx = xs[i] - x0;
+        const u = dx * dx * invH2;
+        const g = Math.exp(-ln2_4 * u);
+        const l = 1 / (1 + 4 * u);
+        ys[i] += amp * (0.5 * g + 0.5 * l);
+      }
+    }
+    let maxY = 0;
+    for (let i = 0; i < nPts; i++) if (ys[i] > maxY) maxY = ys[i];
+    const norm = maxY > 0 ? 100 / maxY : 0;
+    const out = new Array(nPts);
+    for (let i = 0; i < nPts; i++) out[i] = { x: xs[i], y: ys[i] * norm };
+    return out;
+  }
+
+  function pxrdMiniSvg(recName, pairKey){
+    const peaks = _pxrdDb()[recName];
+    if (!peaks || !peaks.length) return '';
+    const xMin = 2, xMax = 30;
+    const prof = pxrdProfile(peaks, xMin, xMax, 0.38, 280);
+    const W = 340, H = 104, padL = 24, padR = 8, padT = 18, padB = 18;
+    const pw = W - padL - padR, ph = H - padT - padB;
+    const px = x => padL + ((x - xMin) / (xMax - xMin)) * pw;
+    const py = y => padT + ph - (y / 100) * ph;
+
+    let dPath = '';
+    for (let i = 0; i < prof.length; i++){
+      dPath += (i ? 'L' : 'M') + px(prof[i].x).toFixed(1) + ',' + py(prof[i].y).toFixed(1);
+    }
+    const areaPath = dPath + `L${px(xMax).toFixed(1)},${py(0).toFixed(1)}L${px(xMin).toFixed(1)},${py(0).toFixed(1)}Z`;
+
+    // Pick top 4 non-overlapping peaks in 2..30 deg
+    const cands = peaks.filter(p => p[0] >= xMin && p[0] <= xMax && p[1] >= 8)
+      .slice().sort((a, b) => b[1] - a[1]);
+    const placed = [];
+    for (const pk of cands){
+      if (placed.length >= 4) break;
+      const xPx = px(pk[0]);
+      if (placed.some(q => Math.abs(q.xPx - xPx) < 42)) continue;
+      placed.push({ pk, xPx });
+    }
+    if (!placed.length && peaks[0]) placed.push({ pk: peaks[0], xPx: px(peaks[0][0]) });
+
+    const ticks = [5, 10, 15, 20, 25, 30];
+    const mainPk = peaks.reduce((a, b) => (b[1] > a[1] ? b : a), peaks[0]);
+
+    return `<div class="pxrd-mini" data-pxrd="${_esc(pairKey || '')}" role="button" tabindex="0" title="点击展开完整模拟 PXRD 与实测谱图叠加对比">
+      <div class="pxrd-mini-hd">
+        <span>模拟 PXRD (Cu Kα)</span>
+        <span class="pxrd-mini-meta">主峰 ${mainPk[0].toFixed(2)}° (${_esc(mainPk[3])}, d=${mainPk[2].toFixed(1)} Å) · 点此叠图 ↗</span>
+      </div>
+      <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" aria-label="模拟 PXRD 谱图预览">
+        <line x1="${padL}" y1="${padT+ph}" x2="${W-padR}" y2="${padT+ph}" stroke="var(--line2)" stroke-width="1"/>
+        ${ticks.map(t => `<g>
+          <line x1="${px(t).toFixed(1)}" y1="${padT+ph}" x2="${px(t).toFixed(1)}" y2="${padT+ph+3}" stroke="var(--line2)" stroke-width="1"/>
+          <text x="${px(t).toFixed(1)}" y="${H-3}" font-size="8.5" fill="var(--tx3)" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">${t}°</text>
+        </g>`).join('')}
+        ${peaks.filter(p => p[0] >= xMin && p[0] <= xMax).map(p =>
+          `<line x1="${px(p[0]).toFixed(1)}" y1="${padT+ph}" x2="${px(p[0]).toFixed(1)}" y2="${py(p[1]*0.85).toFixed(1)}" stroke="var(--acc)" stroke-opacity=".28" stroke-width="1"/>`
+        ).join('')}
+        <path d="${areaPath}" fill="var(--acc)" fill-opacity=".12"/>
+        <path d="${dPath}" fill="none" stroke="var(--acc)" stroke-width="1.5" stroke-linejoin="round"/>
+        ${placed.map(({ pk, xPx }) => {
+          const yTop = Math.max(padT + 2, py(pk[1]) - 3);
+          const anchor = xPx > W - 36 ? 'end' : xPx < padL + 22 ? 'start' : 'middle';
+          return `<text x="${xPx.toFixed(1)}" y="${yTop.toFixed(1)}" font-size="8" fill="var(--acc-tx)" text-anchor="${anchor}" font-family="ui-monospace,Menlo,monospace">(${_esc(pk[3])}) ${pk[0].toFixed(1)}°</text>`;
+        }).join('')}
+      </svg>
+    </div>`;
+  }
+
+  function subtractRollingBaseline(pts, winDeg){
+    if (!pts || pts.length < 5) return pts || [];
+    const half = (winDeg || 2.5) / 2;
+    const rawMin = new Array(pts.length);
+    for (let i = 0; i < pts.length; i++){
+      const xi = pts[i].x;
+      let mn = pts[i].y;
+      for (let j = i; j >= 0 && xi - pts[j].x <= half; j--) if (pts[j].y < mn) mn = pts[j].y;
+      for (let j = i + 1; j < pts.length && pts[j].x - xi <= half; j++) if (pts[j].y < mn) mn = pts[j].y;
+      rawMin[i] = mn;
+    }
+    // Smooth the lower envelope slightly
+    const out = new Array(pts.length);
+    for (let i = 0; i < pts.length; i++){
+      const xi = pts[i].x;
+      let sum = 0, cnt = 0;
+      for (let j = i; j >= 0 && xi - pts[j].x <= half * 0.6; j--){ sum += rawMin[j]; cnt++; }
+      for (let j = i + 1; j < pts.length && pts[j].x - xi <= half * 0.6; j++){ sum += rawMin[j]; cnt++; }
+      const bkg = cnt ? sum / cnt : rawMin[i];
+      out[i] = { x: xi, y: Math.max(0, pts[i].y - bkg) };
+    }
+    return out;
+  }
+
+  function interpolateAt(pts, x){
+    if (!pts || !pts.length) return 0;
+    if (x <= pts[0].x) return pts[0].y;
+    if (x >= pts[pts.length - 1].x) return pts[pts.length - 1].y;
+    let lo = 0, hi = pts.length - 1;
+    while (lo + 1 < hi){
+      const mid = (lo + hi) >> 1;
+      if (pts[mid].x <= x) lo = mid; else hi = mid;
+    }
+    const dx = pts[hi].x - pts[lo].x;
+    if (dx <= 0) return pts[lo].y;
+    const t = (x - pts[lo].x) / dx;
+    return pts[lo].y + t * (pts[hi].y - pts[lo].y);
+  }
+
+  const _px = {
+    key: null,
+    xMin: 2,
+    xMax: 35,
+    fwhm: 0.35,
+    mode: 'stack',
+    shift: 0,
+    debase: false,
+    expRaw: '',
+    expPts: null,
+    expName: '',
+    lastSvg: ''
+  };
+
+  function makeSyntheticExpPxrd(peaks){
+    // Realistic noisy + low-angle amorphous hump + +0.08 deg shift COF PXRD trace
+    const rows = ['# Simulated demo experimental COF PXRD trace (2theta, intensity_cps)'];
+    const prof = pxrdProfile(peaks, 2, 35, 0.48, 661); // 0.05 deg step
+    for (let i = 0; i < prof.length; i++){
+      const x = 2 + i * 0.05;
+      // Shifted peak trace by reading prof near x - 0.08
+      const xSrc = x - 0.08;
+      let idx = (xSrc - 2) / 0.05;
+      idx = Math.max(0, Math.min(prof.length - 1.001, idx));
+      const i0 = Math.floor(idx), t = idx - i0;
+      const sig = prof[i0].y * (1 - t) + prof[i0 + 1].y * t;
+      const hump = 28 * Math.exp(-Math.pow((x - 21.5) / 7.5, 2)) + 12 * Math.exp(-x / 6);
+      const noise = (Math.sin(i * 12.9898) * 43758.5453) % 1;
+      const cps = Math.max(5, Math.round(sig * 32 + hump * 22 + Math.abs(noise) * 35));
+      rows.push(`${x.toFixed(2)},${cps}`);
+    }
+    return rows.join('\n');
+  }
+
+  function processExpPxrd(){
+    if (!_px.expPts || !_px.expPts.length) return null;
+    const shifted = _px.expPts.map(p => ({ x: p.x + _px.shift, y: p.y }));
+    const cleaned = _px.debase ? subtractRollingBaseline(shifted, 2.5) : shifted;
+    const inWin = cleaned.filter(p => p.x >= _px.xMin && p.x <= _px.xMax);
+    const src = inWin.length ? inWin : cleaned;
+    let mn = Infinity, mx = -Infinity;
+    for (const p of src){ if (p.y < mn) mn = p.y; if (p.y > mx) mx = p.y; }
+    const floor = _px.debase ? 0 : Math.min(mn, 0);
+    const span = Math.max(1e-9, mx - floor);
+    return cleaned.map(p => ({ x: p.x, y: ((p.y - floor) / span) * 100 }));
+  }
+
+  function computePxrdMatch(peaks, expNorm){
+    if (!expNorm || !expNorm.length || !peaks.length) return null;
+    const cand = peaks.filter(p => p[1] >= 10).slice(0, 5);
+    const targets = cand.length ? cand : peaks.slice(0, 3);
+    let hits = 0, sumAbs = 0;
+    const details = [];
+    for (const pk of targets){
+      const t0 = pk[0];
+      const slice = expNorm.filter(p => p.x >= t0 - 0.35 && p.x <= t0 + 0.35);
+      if (!slice.length){ details.push({ sim: t0, hkl: pk[3], hit: false }); continue; }
+      let best = slice[0];
+      for (const p of slice) if (p.y > best.y) best = p;
+      // Baseline outside peak edges
+      const sideL = interpolateAt(expNorm, t0 - 0.65);
+      const sideR = interpolateAt(expNorm, t0 + 0.65);
+      const localFloor = (sideL + sideR) / 2;
+      const prom = best.y - localFloor;
+      const isHit = best.y >= 10 && prom >= 6;
+      if (isHit){
+        hits++;
+        sumAbs += Math.abs(best.x - t0);
+        details.push({ sim: t0, exp: best.x, hkl: pk[3], hit: true });
+      } else {
+        details.push({ sim: t0, hkl: pk[3], hit: false });
+      }
+    }
+    return {
+      hits,
+      total: targets.length,
+      meanErr: hits ? sumAbs / hits : null,
+      details
+    };
+  }
+
+  function ensurePxrdDialogShell(){
+    const dlg = document.getElementById('pxrdDlg');
+    if (!dlg) return null;
+    if (dlg.dataset.built === '1') return dlg;
+    dlg.dataset.built = '1';
+    dlg.innerHTML = `
+      <div class="xdlg-hd">
+        <div class="xdlg-title">
+          <h3 id="pxrdTitle">模拟 PXRD 与实测谱图对比</h3>
+          <span class="xdlg-sub" id="pxrdMeta">Cu Kα (λ = 1.54184 Å) · 2θ 衍射模拟</span>
+        </div>
+        <button type="button" class="cdlg-x" id="pxrdClose" aria-label="关闭">✕</button>
+      </div>
+      <div class="xdlg-bar">
+        <div class="xgrp">
+          <span class="xglbl">范围</span>
+          <button type="button" class="xbtn" data-pr="2,15">2°–15° 低角</button>
+          <button type="button" class="xbtn on" data-pr="2,35">2°–35° 常用</button>
+          <button type="button" class="xbtn" data-pr="1.5,40">1.5°–40° 全段</button>
+        </div>
+        <div class="xgrp">
+          <span class="xglbl">半峰宽 <b id="pxFwhmV">0.35°</b></span>
+          <input type="range" id="pxFwhm" min="0.15" max="1.00" step="0.05" value="0.35" style="width:92px">
+        </div>
+        <div class="xgrp" id="pxCompGrp" style="display:none">
+          <button type="button" class="xbtn on" data-pm="stack">上下错开</button>
+          <button type="button" class="xbtn" data-pm="over">直接叠加</button>
+          <span class="xglbl" style="margin-left:4px">零点 <b id="pxShiftV">+0.00°</b></span>
+          <input type="range" id="pxShift" min="-0.50" max="0.50" step="0.01" value="0" style="width:86px">
+          <button type="button" class="xbtn" id="pxDebase">去背景</button>
+        </div>
+        <div class="xgrp">
+          <button type="button" class="xbtn acc" id="pxExportSvg">导出 SVG</button>
+        </div>
+      </div>
+      <div class="pxrd-body">
+        <div class="pxrd-plot-wrap" id="pxrdPlotWrap"></div>
+        <div class="pxrd-readout" id="pxrdReadout">将鼠标移入谱图查看实时 2θ、晶面间距 d 与相对强度</div>
+        <div class="pxrd-exp-box">
+          <div class="pxrd-exp-hd">
+            <b>导入实验实测 PXRD（.txt / .csv / .xy / .dat，纯本地解析）</b>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <label class="xbtn" style="cursor:pointer">选择文件<input type="file" id="pxFile" accept=".txt,.csv,.tsv,.xy,.dat,.asc" hidden></label>
+              <button type="button" class="xbtn" id="pxDemoBtn">载入演示实测谱</button>
+              <button type="button" class="xbtn" id="pxClrExp" style="display:none">清除实测</button>
+            </div>
+          </div>
+          <div class="pxrd-drop" id="pxDrop">
+            <textarea id="pxPaste" rows="2" placeholder="可直接拖拽 XRD 数据文件到这里，或粘贴两列数据（2θ, 强度）：如 4.62, 1850"></textarea>
+          </div>
+          <div id="pxMatchMsg"></div>
+        </div>
+        <details class="rxdet" style="margin-top:8px">
+          <summary><span class="sum-l">模拟特征峰位表（前 15 强峰）</span><span class="sum-meta" id="pxPkCnt"></span></summary>
+          <div class="rxdet-body" id="pxPkTable" style="padding-top:6px"></div>
+        </details>
+      </div>
+      <div class="xdlg-ft">
+        <span class="hint" style="margin:0">模拟谱采用 pseudo-Voigt 展宽（Cu Kα, λ = 1.54184 Å）。P1 模型的 c 轴为 3.60 Å 默认值，(001) 峰位仅供参考。</span>
+      </div>`;
+
+    dlg.querySelector('#pxrdClose').onclick = () => dlg.close();
+    dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+    dlg.querySelectorAll('[data-pr]').forEach(btn => {
+      btn.onclick = () => {
+        const [a, b] = btn.dataset.pr.split(',').map(Number);
+        _px.xMin = a; _px.xMax = b;
+        dlg.querySelectorAll('[data-pr]').forEach(x => x.classList.toggle('on', x === btn));
+        renderPxrdModalPlot();
+      };
+    });
+    dlg.querySelector('#pxFwhm').oninput = e => {
+      _px.fwhm = parseFloat(e.target.value) || 0.35;
+      dlg.querySelector('#pxFwhmV').textContent = _px.fwhm.toFixed(2) + '°';
+      renderPxrdModalPlot();
+    };
+    dlg.querySelectorAll('[data-pm]').forEach(btn => {
+      btn.onclick = () => {
+        _px.mode = btn.dataset.pm;
+        dlg.querySelectorAll('[data-pm]').forEach(x => x.classList.toggle('on', x === btn));
+        renderPxrdModalPlot();
+      };
+    });
+    dlg.querySelector('#pxShift').oninput = e => {
+      _px.shift = parseFloat(e.target.value) || 0;
+      dlg.querySelector('#pxShiftV').textContent = (_px.shift >= 0 ? '+' : '') + _px.shift.toFixed(2) + '°';
+      renderPxrdModalPlot();
+    };
+    dlg.querySelector('#pxDebase').onclick = () => {
+      _px.debase = !_px.debase;
+      dlg.querySelector('#pxDebase').classList.toggle('on', _px.debase);
+      renderPxrdModalPlot();
+    };
+    const loadExpText = (txt, label) => {
+      const parsed = parseTwoColData(txt);
+      if (parsed.pts.length < 5){
+        _toast('未能识别有效两列 PXRD 数据（至少需要 5 个数据点）');
+        return;
+      }
+      _px.expRaw = txt;
+      _px.expPts = parsed.pts;
+      _px.expName = label || '实测数据';
+      renderPxrdModalPlot();
+    };
+    dlg.querySelector('#pxFile').onchange = e => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => loadExpText(rd.result, f.name);
+      rd.readAsText(f);
+      e.target.value = '';
+    };
+    const drop = dlg.querySelector('#pxDrop');
+    drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('drag'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
+    drop.addEventListener('drop', e => {
+      e.preventDefault();
+      drop.classList.remove('drag');
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f){
+        const rd = new FileReader();
+        rd.onload = () => loadExpText(rd.result, f.name);
+        rd.readAsText(f);
+      }
+    });
+    let pasteT = null;
+    dlg.querySelector('#pxPaste').addEventListener('input', e => {
+      clearTimeout(pasteT);
+      const val = e.target.value;
+      pasteT = setTimeout(() => {
+        if (!val.trim()) return;
+        const parsed = parseTwoColData(val);
+        if (parsed.pts.length >= 5) loadExpText(val, '粘贴实测谱');
+      }, 260);
+    });
+    dlg.querySelector('#pxDemoBtn').onclick = () => {
+      const rec = _recipes()[_px.key];
+      const peaks = rec ? _pxrdDb()[rec.name] : null;
+      if (!peaks) return;
+      const txt = makeSyntheticExpPxrd(peaks);
+      dlg.querySelector('#pxPaste').value = txt.split('\n').slice(0, 6).join('\n') + '\n...';
+      loadExpText(txt, '演示实测谱（含非晶鼓包与 +0.08° 零点漂移）');
+      _toast('已载入演示实测 PXRD（试试微调“零点”或点“去背景”）');
+    };
+    dlg.querySelector('#pxClrExp').onclick = () => {
+      _px.expRaw = ''; _px.expPts = null; _px.expName = ''; _px.shift = 0;
+      dlg.querySelector('#pxShift').value = 0;
+      dlg.querySelector('#pxShiftV').textContent = '+0.00°';
+      dlg.querySelector('#pxPaste').value = '';
+      renderPxrdModalPlot();
+    };
+    dlg.querySelector('#pxExportSvg').onclick = () => {
+      if (!_px.lastSvg) return;
+      const rec = _recipes()[_px.key];
+      const fn = (_px.key ? _px.key.replace('|', '_') : (rec ? rec.name : 'COF')) + '_PXRD.svg';
+      triggerBlobDownload(new Blob([_px.lastSvg], { type: 'image/svg+xml;charset=utf-8' }), fn);
+      _toast(`已导出 ${fn}`);
+    };
+    return dlg;
+  }
+
+  function renderPxrdModalPlot(){
+    const dlg = document.getElementById('pxrdDlg');
+    if (!dlg || !_px.key) return;
+    const rec = _recipes()[_px.key];
+    const peaks = rec ? _pxrdDb()[rec.name] : null;
+    if (!peaks) return;
+
+    const expNorm = processExpPxrd();
+    const hasExp = !!(expNorm && expNorm.length);
+    dlg.querySelector('#pxCompGrp').style.display = hasExp ? 'flex' : 'none';
+    dlg.querySelector('#pxClrExp').style.display = hasExp ? 'inline-flex' : 'none';
+
+    const xMin = _px.xMin, xMax = _px.xMax;
+    const prof = pxrdProfile(peaks, xMin, xMax, _px.fwhm, 760);
+    const W = 740, H = hasExp && _px.mode === 'stack' ? 320 : 270;
+    const padL = 44, padR = 16, padT = 22, padB = 34;
+    const pw = W - padL - padR, ph = H - padT - padB;
+    const px = x => padL + ((x - xMin) / (xMax - xMin)) * pw;
+
+    const mapSimY = v => {
+      if (hasExp && _px.mode === 'stack') return padT + ph - (v / 100) * (ph * 0.44);
+      return padT + ph - (v / 100) * ph;
+    };
+    const simBaseY = mapSimY(0);
+    const mapExpY = v => {
+      if (_px.mode === 'stack') return padT + ph * 0.48 - (v / 100) * (ph * 0.44);
+      return padT + ph - (v / 100) * ph;
+    };
+
+    const isLight = _theme() === 'light';
+    const cBg = isLight ? '#ffffff' : '#0e131e';
+    const cGrid = isLight ? '#e2e8f0' : '#222b3d';
+    const cAxis = isLight ? '#94a3b8' : '#465572';
+    const cTxt = isLight ? '#475569' : '#94a3b8';
+    const cSim = isLight ? '#0d9488' : '#2dd4bf';
+    const cExp = isLight ? '#d97706' : '#fbbf24';
+
+    let simPath = '';
+    for (let i = 0; i < prof.length; i++){
+      simPath += (i ? 'L' : 'M') + px(prof[i].x).toFixed(1) + ',' + mapSimY(prof[i].y).toFixed(1);
+    }
+
+    let expPath = '';
+    if (hasExp){
+      const visExp = expNorm.filter(p => p.x >= xMin && p.x <= xMax);
+      // Downsample if > 1400 pts for crisp responsive SVG
+      const stride = Math.max(1, Math.floor(visExp.length / 1000));
+      for (let i = 0; i < visExp.length; i += stride){
+        expPath += (i ? 'L' : 'M') + px(visExp[i].x).toFixed(1) + ',' + mapExpY(visExp[i].y).toFixed(1);
+      }
+    }
+
+    // Peak labels (non-overlapping top 8)
+    const labelCands = peaks.filter(p => p[0] >= xMin && p[0] <= xMax && p[1] >= 4)
+      .slice().sort((a, b) => b[1] - a[1]);
+    const placed = [];
+    for (const pk of labelCands){
+      if (placed.length >= 8) break;
+      const xPx = px(pk[0]);
+      if (placed.some(q => Math.abs(q.xPx - xPx) < 48)) continue;
+      placed.push({ pk, xPx });
+    }
+
+    const stepTick = (xMax - xMin) <= 15 ? 2 : 5;
+    const ticks = [];
+    for (let t = Math.ceil(xMin / stepTick) * stepTick; t <= xMax + 0.001; t += stepTick){
+      ticks.push(Number(t.toFixed(1)));
+    }
+
+    const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" id="pxModalSvg" style="display:block;border-radius:8px;background:${cBg}">
+      <rect x="0" y="0" width="${W}" height="${H}" fill="${cBg}" rx="8"/>
+      ${ticks.map(t => `<g>
+        <line x1="${px(t).toFixed(1)}" y1="${padT}" x2="${px(t).toFixed(1)}" y2="${padT+ph}" stroke="${cGrid}" stroke-width="1"/>
+        <text x="${px(t).toFixed(1)}" y="${H-10}" font-size="10" fill="${cTxt}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">${t}°</text>
+      </g>`).join('')}
+      <text x="${W/2}" y="${H-1}" font-size="10" fill="${cTxt}" text-anchor="middle" font-family="sans-serif">2θ (deg, Cu Kα)</text>
+      <text x="12" y="${H/2}" font-size="10" fill="${cTxt}" text-anchor="middle" transform="rotate(-90 12 ${H/2})" font-family="sans-serif">相对强度 (%)</text>
+      <line x1="${padL}" y1="${simBaseY.toFixed(1)}" x2="${W-padR}" y2="${simBaseY.toFixed(1)}" stroke="${cAxis}" stroke-width="1"/>
+      ${peaks.filter(p => p[0] >= xMin && p[0] <= xMax).map(p =>
+        `<line x1="${px(p[0]).toFixed(1)}" y1="${simBaseY.toFixed(1)}" x2="${px(p[0]).toFixed(1)}" y2="${mapSimY(p[1]*0.9).toFixed(1)}" stroke="${cSim}" stroke-opacity=".26" stroke-width="1.2"/>`
+      ).join('')}
+      <path d="${simPath}" fill="none" stroke="${cSim}" stroke-width="1.75" stroke-linejoin="round"/>
+      ${placed.map(({ pk, xPx }) => {
+        const yTop = Math.max(padT + 10, mapSimY(pk[1]) - 5);
+        return `<text x="${xPx.toFixed(1)}" y="${yTop.toFixed(1)}" font-size="9.5" fill="${cSim}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">(${_esc(pk[3])}) ${pk[0].toFixed(2)}°</text>`;
+      }).join('')}
+      ${hasExp ? `
+        ${_px.mode === 'stack' ? `<line x1="${padL}" y1="${mapExpY(0).toFixed(1)}" x2="${W-padR}" y2="${mapExpY(0).toFixed(1)}" stroke="${cAxis}" stroke-dasharray="3 3" stroke-opacity=".6"/>` : ''}
+        <path d="${expPath}" fill="none" stroke="${cExp}" stroke-width="1.5" stroke-linejoin="round" stroke-opacity=".92"/>
+        <text x="${W-padR-6}" y="${padT+12}" font-size="10" fill="${cExp}" text-anchor="end" font-family="sans-serif">● 实测（${_px.expPts.length} 点）</text>
+        <text x="${W-padR-6}" y="${simBaseY - 8}" font-size="10" fill="${cSim}" text-anchor="end" font-family="sans-serif">● 模拟 (${_esc(rec.sg)})</text>
+      ` : `
+        <text x="${W-padR-6}" y="${padT+12}" font-size="10" fill="${cSim}" text-anchor="end" font-family="sans-serif">● 模拟 PXRD（Cu Kα）</text>
+      `}
+      <line id="pxCrossX" x1="0" y1="${padT}" x2="0" y2="${padT+ph}" stroke="${cTxt}" stroke-dasharray="3 3" stroke-opacity="0" stroke-width="1"/>
+    </svg>`;
+
+    _px.lastSvg = svgStr;
+    const wrap = dlg.querySelector('#pxrdPlotWrap');
+    wrap.innerHTML = svgStr;
+
+    const svgEl = wrap.querySelector('svg');
+    const crossX = wrap.querySelector('#pxCrossX');
+    const readout = dlg.querySelector('#pxrdReadout');
+    svgEl.addEventListener('mousemove', e => {
+      const rect = svgEl.getBoundingClientRect();
+      const sx = ((e.clientX - rect.left) / rect.width) * W;
+      if (sx < padL || sx > W - padR){ crossX.setAttribute('stroke-opacity', '0'); return; }
+      const tth = xMin + ((sx - padL) / pw) * (xMax - xMin);
+      const dSp = LAMBDA_CUKA / (2 * Math.sin((tth / 2) * Math.PI / 180));
+      const simVal = interpolateAt(prof, tth);
+      const expVal = hasExp ? interpolateAt(expNorm, tth) : null;
+      crossX.setAttribute('x1', sx.toFixed(1));
+      crossX.setAttribute('x2', sx.toFixed(1));
+      crossX.setAttribute('stroke-opacity', '0.55');
+      readout.innerHTML = `<b>2θ = ${tth.toFixed(2)}°</b> · d = ${dSp.toFixed(2)} Å · 模拟强度 ${simVal.toFixed(1)}%`
+        + (expVal != null ? ` · 实测强度 ${expVal.toFixed(1)}%` : '');
+    });
+    svgEl.addEventListener('mouseleave', () => {
+      crossX.setAttribute('stroke-opacity', '0');
+    });
+
+    // Match summary when experimental trace present
+    const matchBox = dlg.querySelector('#pxMatchMsg');
+    if (hasExp){
+      const m = computePxrdMatch(peaks, expNorm);
+      const cls = m.hits >= Math.max(2, m.total - 1) ? 'g' : m.hits > 0 ? 'y' : 'r';
+      matchBox.innerHTML = `<div class="msg ${cls}" style="margin-top:8px">
+        <b>低角度主峰匹配：${m.hits} / ${m.total}</b>${m.meanErr != null ? `（平均偏差 ${m.meanErr.toFixed(2)}°` + (_px.shift ? `，已含零点微调 ${_px.shift>=0?'+':''}${_px.shift.toFixed(2)}°` : '') + '）' : ''}
+        <span class="fx">${m.details.map(d => `(${_esc(d.hkl)}) 模拟 ${d.sim.toFixed(2)}° → ${d.hit ? `实测 ${d.exp.toFixed(2)}° ✓` : '未检出'}`).join('　|　')}</span>
+      </div>`;
+    } else {
+      matchBox.innerHTML = '';
+    }
+
+    // Peak table (Top 15 by intensity, listed in 2theta order)
+    const top15 = peaks.slice().sort((a, b) => b[1] - a[1]).slice(0, 15).sort((a, b) => a[0] - b[0]);
+    dlg.querySelector('#pxPkCnt').textContent = `共 ${peaks.length} 个特征峰（显示前 ${top15.length}）`;
+    dlg.querySelector('#pxPkTable').innerHTML = `<div class="pk-tbl">
+      <div class="pk-tr pk-th"><span>2θ (°)</span><span>d (Å)</span><span>相对强度</span><span>晶面 (hkl)</span></div>
+      ${top15.map(p => `<div class="pk-tr"><span>${p[0].toFixed(2)}</span><span>${p[2].toFixed(2)}</span><span>${p[1].toFixed(1)}%</span><span>(${_esc(p[3])})</span></div>`).join('')}
+    </div>`;
+  }
+
+  function openPxrdModal(key){
+    const rec = _recipes()[key];
+    if (!rec) return;
+    if (!_pxrdDb()[rec.name]){
+      _toast('该骨架暂未收录 PXRD 峰表');
+      return;
+    }
+    const dlg = ensurePxrdDialogShell();
+    if (!dlg) return;
+    _px.key = key;
+    const ms = key.split('|').map(id => _monomers().find(m => m.id === id)).filter(Boolean);
+    const pairLabel = ms.length === 2 ? `${ms[0].abbr} + ${ms[1].abbr}` : rec.name;
+    dlg.querySelector('#pxrdTitle').textContent = `${pairLabel} · 模拟 PXRD 与实测对比`;
+    dlg.querySelector('#pxrdMeta').textContent = `${rec.sg} · ${rec.cell} · Cu Kα (λ = 1.54184 Å)`;
+    renderPxrdModalPlot();
+    if (!dlg.open) dlg.showModal();
+  }
+
+  /* ========================================================================
+   * 3. 稀土/COF 荧光光谱自动标峰 + CIE 1931 色度图工作台
+   * ======================================================================== */
+  /* Exact CIE 1931 2-Degree Standard Observer (380–780 nm, 5 nm step) */
+  const CIE_CMF_5NM = [
+    [380,0.001368,0.000039,0.006450],[385,0.002236,0.000064,0.010550],
+    [390,0.004243,0.000120,0.020050],[395,0.007650,0.000217,0.036210],
+    [400,0.014310,0.000396,0.067850],[405,0.023190,0.000640,0.110200],
+    [410,0.043510,0.001210,0.207400],[415,0.077630,0.002180,0.371300],
+    [420,0.134380,0.004000,0.645600],[425,0.214770,0.007300,1.039050],
+    [430,0.283900,0.011600,1.385600],[435,0.328500,0.016840,1.622960],
+    [440,0.348280,0.023000,1.747060],[445,0.348060,0.029800,1.782600],
+    [450,0.336200,0.038000,1.772110],[455,0.318700,0.048000,1.744100],
+    [460,0.290800,0.060000,1.669200],[465,0.251100,0.073900,1.528100],
+    [470,0.195360,0.090980,1.287640],[475,0.142100,0.112600,1.041900],
+    [480,0.095640,0.139020,0.812950],[485,0.057950,0.169300,0.616200],
+    [490,0.032010,0.208020,0.465180],[495,0.014700,0.258600,0.353300],
+    [500,0.004900,0.323000,0.272000],[505,0.002400,0.407300,0.212300],
+    [510,0.009300,0.503000,0.158200],[515,0.029100,0.608200,0.111700],
+    [520,0.063270,0.710000,0.078250],[525,0.109600,0.793200,0.057250],
+    [530,0.165500,0.862000,0.042160],[535,0.225750,0.914850,0.029840],
+    [540,0.290400,0.954000,0.020300],[545,0.359700,0.980300,0.013400],
+    [550,0.433450,0.994950,0.008750],[555,0.512050,1.000000,0.005750],
+    [560,0.594500,0.995000,0.003900],[565,0.678400,0.978600,0.002750],
+    [570,0.762100,0.952000,0.002100],[575,0.842500,0.915400,0.001800],
+    [580,0.916300,0.870000,0.001650],[585,0.978600,0.816300,0.001400],
+    [590,1.026300,0.757000,0.001100],[595,1.056700,0.694900,0.001000],
+    [600,1.062200,0.631000,0.000800],[605,1.045600,0.566800,0.000600],
+    [610,1.002600,0.503000,0.000340],[615,0.938400,0.441200,0.000240],
+    [620,0.854450,0.381000,0.000190],[625,0.751400,0.321000,0.000100],
+    [630,0.642400,0.265000,0.000050],[635,0.541900,0.217000,0.000030],
+    [640,0.447900,0.175000,0.000020],[645,0.360800,0.138200,0.000010],
+    [650,0.283500,0.107000,0.000000],[655,0.218700,0.081600,0.000000],
+    [660,0.164900,0.061000,0.000000],[665,0.121200,0.044580,0.000000],
+    [670,0.087400,0.032000,0.000000],[675,0.063600,0.023200,0.000000],
+    [680,0.046770,0.017000,0.000000],[685,0.032900,0.011920,0.000000],
+    [690,0.022700,0.008210,0.000000],[695,0.015840,0.005723,0.000000],
+    [700,0.011359,0.004102,0.000000],[705,0.008111,0.002929,0.000000],
+    [710,0.005790,0.002091,0.000000],[715,0.004109,0.001484,0.000000],
+    [720,0.002899,0.001047,0.000000],[725,0.002049,0.000740,0.000000],
+    [730,0.001440,0.000520,0.000000],[735,0.001000,0.000361,0.000000],
+    [740,0.000690,0.000249,0.000000],[745,0.000476,0.000172,0.000000],
+    [750,0.000332,0.000120,0.000000],[755,0.000235,0.000085,0.000000],
+    [760,0.000166,0.000060,0.000000],[765,0.000117,0.000042,0.000000],
+    [770,0.000083,0.000030,0.000000],[775,0.000059,0.000021,0.000000],
+    [780,0.000042,0.000015,0.000000]
+  ];
+
+  const LN_EM_DB = {
+    Eu: { label:'Eu³⁺', color:'#fb7185', lines:[
+      { nm:579, tr:'⁵D₀ → ⁷F₀', note:'对称性禁阻（仅 Cs/Cn/Cnv 单一位点出现）' },
+      { nm:592, tr:'⁵D₀ → ⁷F₁', note:'磁偶极 (MD) 跃迁，作不对称比参比内标' },
+      { nm:615, tr:'⁵D₀ → ⁷F₂', note:'电偶极 (ED) 超灵敏主红峰，反映配位不对称性', primary:true },
+      { nm:651, tr:'⁵D₀ → ⁷F₃', note:'弱红光次峰' },
+      { nm:698, tr:'⁵D₀ → ⁷F₄', note:'深红光次峰（685–705 nm）' }
+    ]},
+    Tb: { label:'Tb³⁺', color:'#34d399', lines:[
+      { nm:489, tr:'⁵D₄ → ⁷F₆', note:'蓝绿特征次峰' },
+      { nm:545, tr:'⁵D₄ → ⁷F₅', note:'强特征绿峰（主分析峰）', primary:true },
+      { nm:585, tr:'⁵D₄ → ⁷F₄', note:'黄绿次峰（注意与 Eu 592 接近）' },
+      { nm:621, tr:'⁵D₄ → ⁷F₃', note:'红橙次峰（共掺时与 Eu 615 易重叠）' }
+    ]},
+    Sm: { label:'Sm³⁺', color:'#fb923c', lines:[
+      { nm:563, tr:'⁴G₅/₂ → ⁶H₅/₂', note:'黄绿 MD 峰' },
+      { nm:599, tr:'⁴G₅/₂ → ⁶H₇/₂', note:'橙红特征主峰', primary:true },
+      { nm:646, tr:'⁴G₅/₂ → ⁶H₉/₂', note:'超灵敏红橙峰' },
+      { nm:707, tr:'⁴G₅/₂ → ⁶H₁₁/₂', note:'近红次峰' }
+    ]},
+    Dy: { label:'Dy³⁺', color:'#c084fc', lines:[
+      { nm:481, tr:'⁴F₉/₂ → ⁶H₁₅/₂', note:'蓝光 MD 特征峰' },
+      { nm:573, tr:'⁴F₉/₂ → ⁶H₁₃/₂', note:'黄光 ED 超灵敏主峰 (Y/B 分子)', primary:true },
+      { nm:663, tr:'⁴F₉/₂ → ⁶H₁₁/₂', note:'红光次峰' }
+    ]}
+  };
+
+  function buildDemoSpectrum(kind){
+    // Analytical smooth sum of Lorentzian/Gaussian peaks over 380..740 nm (1 nm step)
+    const bands = {
+      triple: [
+        { mu:448, w:68, amp:36, type:'g' },
+        { mu:489, w:8,  amp:32, type:'l' },
+        { mu:545, w:9,  amp:72, type:'l' },
+        { mu:585, w:8,  amp:14, type:'l' },
+        { mu:592, w:8,  amp:20, type:'l' },
+        { mu:615, w:9,  amp:100, type:'l' },
+        { mu:651, w:9,  amp:10, type:'l' },
+        { mu:698, w:11, amp:18, type:'l' }
+      ],
+      eu: [
+        { mu:579, w:6,  amp:4,   type:'l' },
+        { mu:592, w:7,  amp:18,  type:'l' },
+        { mu:615, w:8,  amp:100, type:'l' },
+        { mu:651, w:8,  amp:11,  type:'l' },
+        { mu:698, w:11, amp:21,  type:'l' }
+      ],
+      tb: [
+        { mu:489, w:8,  amp:42,  type:'l' },
+        { mu:545, w:9,  amp:100, type:'l' },
+        { mu:585, w:8,  amp:21,  type:'l' },
+        { mu:621, w:8,  amp:10,  type:'l' }
+      ],
+      white: [
+        { mu:462, w:64, amp:26,  type:'g' },
+        { mu:489, w:9,  amp:24,  type:'l' },
+        { mu:545, w:9,  amp:102, type:'l' },
+        { mu:592, w:8,  amp:18,  type:'l' },
+        { mu:615, w:9,  amp:78,  type:'l' },
+        { mu:698, w:11, amp:14,  type:'l' }
+      ]
+    }[kind] || [];
+
+    const out = ['# Wavelength(nm), Intensity(a.u.)'];
+    for (let nm = 380; nm <= 740; nm += 1){
+      let v = 12;
+      for (const b of bands){
+        const d = (nm - b.mu);
+        if (b.type === 'g') v += b.amp * 800 * Math.exp(-4 * Math.LN2 * (d * d) / (b.w * b.w));
+        else v += b.amp * 800 / (1 + 4 * (d * d) / (b.w * b.w));
+      }
+      out.push(`${nm},${Math.round(v)}`);
+    }
+    return out.join('\n');
+  }
+
+  const SPEC_DEMOS = {
+    triple: { label:'COF + Tb³⁺ + Eu³⁺ 三重发射', desc:'水相吡啶/腙键 COF 蓝光宽带 (448 nm) + Tb³⁺ + Eu³⁺', text:()=>buildDemoSpectrum('triple') },
+    eu:     { label:'Eu³⁺ 红光标准谱', desc:'典型 2,6-PDA / Eu³⁺ 敏化体系（R ≈ 5.5）', text:()=>buildDemoSpectrum('eu') },
+    tb:     { label:'Tb³⁺ 绿光标准谱', desc:'⁵D₄ → ⁷F₆/₅/₄/₃ 经典四组发射', text:()=>buildDemoSpectrum('tb') },
+    white:  { label:'近白光比率体系', desc:'蓝(COF) + 绿(Tb) + 红(Eu) 三原色接近白光点', text:()=>buildDemoSpectrum('white') }
+  };
+
+  function cmfAt(nm){
+    if (nm < 380 || nm > 780) return [0, 0, 0];
+    const pos = (nm - 380) / 5;
+    const i0 = Math.min(CIE_CMF_5NM.length - 1, Math.floor(pos));
+    const i1 = Math.min(CIE_CMF_5NM.length - 1, i0 + 1);
+    const t = pos - i0;
+    const a = CIE_CMF_5NM[i0], b = CIE_CMF_5NM[i1];
+    return [a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2]), a[3] + t * (b[3] - a[3])];
+  }
+
+  function xyzToHex(x, y){
+    const X = x, Y = y, Z = Math.max(0, 1 - x - y);
+    let r =  3.2406 * X - 1.5372 * Y - 0.4986 * Z;
+    let g = -0.9689 * X + 1.8758 * Y + 0.0415 * Z;
+    let b =  0.0557 * X - 0.2040 * Y + 1.0570 * Z;
+    r = Math.max(0, r); g = Math.max(0, g); b = Math.max(0, b);
+    const mx = Math.max(r, g, b, 1e-9);
+    r /= mx; g /= mx; b /= mx;
+    const gamma = c => c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+    const to2 = c => Math.max(0, Math.min(255, Math.round(gamma(c) * 255))).toString(16).padStart(2, '0');
+    return '#' + to2(r) + to2(g) + to2(b);
+  }
+
+  const CIE_LOCUS = CIE_CMF_5NM.map(r => {
+    const s = r[1] + r[2] + r[3];
+    return { nm: r[0], x: r[1] / s, y: r[2] / s };
+  });
+
+  function raySegmentHit(ox, oy, dx, dy, ax, ay, bx, by){
+    const sx = bx - ax, sy = by - ay;
+    const denom = dx * sy - dy * sx;
+    if (Math.abs(denom) < 1e-12) return null;
+    const t = ((ax - ox) * sy - (ay - oy) * sx) / denom;
+    const u = ((ax - ox) * dy - (ay - oy) * dx) / denom;
+    if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6) return { t, u: Math.max(0, Math.min(1, u)) };
+    return null;
+  }
+
+  function dominantWavelengthAndPurity(x, y){
+    const xw = 1 / 3, yw = 1 / 3;
+    const dx = x - xw, dy = y - yw;
+    if (Math.hypot(dx, dy) < 0.003) return { domNm: null, purity: 0, purple: false, compNm: null };
+    const locus = CIE_LOCUS.filter(p => p.nm <= 700);
+    for (let i = 0; i < locus.length - 1; i++){
+      const hit = raySegmentHit(xw, yw, dx, dy, locus[i].x, locus[i].y, locus[i + 1].x, locus[i + 1].y);
+      if (hit){
+        const domNm = locus[i].nm + hit.u * (locus[i + 1].nm - locus[i].nm);
+        return { domNm, purity: Math.min(100, (1 / hit.t) * 100), purple: false, compNm: null };
+      }
+    }
+    const pFirst = locus[0], pLast = locus[locus.length - 1];
+    const hitP = raySegmentHit(xw, yw, dx, dy, pLast.x, pLast.y, pFirst.x, pFirst.y);
+    if (hitP){
+      const purity = Math.min(100, (1 / hitP.t) * 100);
+      let compNm = null;
+      for (let i = 0; i < locus.length - 1; i++){
+        const h2 = raySegmentHit(xw, yw, -dx, -dy, locus[i].x, locus[i].y, locus[i + 1].x, locus[i + 1].y);
+        if (h2){ compNm = locus[i].nm + h2.u * (locus[i + 1].nm - locus[i].nm); break; }
+      }
+      return { domNm: null, purity, purple: true, compNm };
+    }
+    return { domNm: null, purity: 100, purple: false, compNm: null };
+  }
+
+  function computeCIE(pts){
+    if (!pts || pts.length < 2) return null;
+    const minP = pts[0].x, maxP = pts[pts.length - 1].x;
+    const hasOverlap = maxP >= 380 && minP <= 780;
+    if (!hasOverlap) return null;
+
+    let X = 0, Y = 0, Z = 0;
+    for (let nm = 380; nm <= 780; nm += 1){
+      const w = (nm === 380 || nm === 780) ? 0.5 : 1.0;
+      const spec = (nm < minP || nm > maxP) ? 0 : Math.max(0, interpolateAt(pts, nm));
+      if (spec <= 0) continue;
+      const [xb, yb, zb] = cmfAt(nm);
+      X += w * spec * xb;
+      Y += w * spec * yb;
+      Z += w * spec * zb;
+    }
+    const sum = X + Y + Z;
+    if (sum <= 0) return null;
+    const x = X / sum, y = Y / sum;
+    const hex = xyzToHex(x, y);
+    const dp = dominantWavelengthAndPurity(x, y);
+    let cct = null;
+    if (Math.hypot(x - 0.3333, y - 0.3333) < 0.25 && Math.abs(0.1858 - y) > 0.02){
+      const n = (x - 0.3320) / (0.1858 - y);
+      const val = 449 * n * n * n + 3525 * n * n + 6823.3 * n + 5520.33;
+      if (val >= 1500 && val <= 25000) cct = Math.round(val);
+    }
+    return { x, y, X, Y, Z, hex, cct, domNm: dp.domNm, purity: dp.purity, purple: dp.purple, compNm: dp.compNm };
+  }
+
+  function integrateWindow(pts, centerNm, halfWin){
+    const a = centerNm - halfWin, b = centerNm + halfWin;
+    let area = 0;
+    const step = 0.5;
+    for (let nm = a; nm <= b + 1e-6; nm += step){
+      const w = (nm === a || nm >= b - 1e-6) ? 0.5 : 1.0;
+      area += w * Math.max(0, interpolateAt(pts, nm)) * step;
+    }
+    return area;
+  }
+
+  function analyzeSpectrum(pts, opts){
+    opts = opts || {};
+    const ions = opts.ions || { Eu: true, Tb: true, Sm: false, Dy: false, COF: true };
+    const tol = opts.tol != null ? opts.tol : 6;
+    const minRel = opts.minRel != null ? opts.minRel : 5;
+    const subBase = !!opts.subBase;
+    const smooth = !!opts.smooth;
+
+    if (!pts || pts.length < 3) return { work: [], peaks: [], diag: [], cie: null, minX: 0, maxX: 0 };
+
+    let work = pts.map(p => ({ x: p.x, y: p.y }));
+    if (smooth && work.length >= 5){
+      const sm = work.map((p, i) => {
+        if (i === 0 || i === work.length - 1) return { x: p.x, y: p.y };
+        return { x: p.x, y: 0.25 * work[i - 1].y + 0.5 * p.y + 0.25 * work[i + 1].y };
+      });
+      work = sm;
+    }
+    let floor = 0;
+    if (subBase){
+      floor = Math.min(...work.map(p => p.y));
+      work = work.map(p => ({ x: p.x, y: Math.max(0, p.y - floor) }));
+    } else {
+      work = work.map(p => ({ x: p.x, y: Math.max(0, p.y) }));
+    }
+
+    const maxY = Math.max(...work.map(p => p.y), 1e-9);
+    const rel = work.map(p => ({ x: p.x, y: (p.y / maxY) * 100 }));
+
+    // Local maxima
+    const cands = [];
+    for (let i = 1; i < rel.length - 1; i++){
+      if (rel[i].y >= minRel && rel[i].y >= rel[i - 1].y && rel[i].y > rel[i + 1].y){
+        cands.push({ idx: i, nm: rel[i].x, relI: rel[i].y, rawI: work[i].y });
+      }
+    }
+    cands.sort((a, b) => b.relI - a.relI);
+    const picked = [];
+    for (const c of cands){
+      if (picked.some(p => Math.abs(p.nm - c.nm) < 6)) continue;
+      picked.push(c);
+    }
+    picked.sort((a, b) => a.nm - b.nm);
+
+    // Estimate FWHM (track valley minimum to stop cleanly at neighboring overlapping bands)
+    for (const pk of picked){
+      const half = pk.relI / 2;
+      let nmL = null, nmR = null, minL = rel[pk.idx].y, minR = rel[pk.idx].y;
+      for (let i = pk.idx; i > 0; i--){
+        if (rel[i].y < minL) minL = rel[i].y;
+        if (rel[i - 1].y <= half && rel[i].y >= half){
+          const dy = rel[i].y - rel[i - 1].y;
+          const t = dy > 0 ? (half - rel[i - 1].y) / dy : 0.5;
+          nmL = rel[i - 1].x + t * (rel[i].x - rel[i - 1].x);
+          break;
+        }
+        if (i < pk.idx && rel[i - 1].y > minL + 1.5) break;
+      }
+      for (let i = pk.idx; i < rel.length - 1; i++){
+        if (rel[i].y < minR) minR = rel[i].y;
+        if (rel[i + 1].y <= half && rel[i].y >= half){
+          const dy = rel[i].y - rel[i + 1].y;
+          const t = dy > 0 ? (rel[i].y - half) / dy : 0.5;
+          nmR = rel[i].x + t * (rel[i + 1].x - rel[i].x);
+          break;
+        }
+        if (i > pk.idx && rel[i + 1].y > minR + 1.5) break;
+      }
+      if (nmL != null && nmR != null) pk.fwhm = nmR - nmL;
+      else if (nmL != null) pk.fwhm = 2 * (pk.nm - nmL);
+      else if (nmR != null) pk.fwhm = 2 * (nmR - pk.nm);
+      else pk.fwhm = 10;
+      pk.fwhm = Math.max(2, Math.round(pk.fwhm * 10) / 10);
+    }
+
+    const hasTb545 = !!ions.Tb && picked.some(p => Math.abs(p.nm - 545) <= 10 && p.fwhm < 35);
+
+    // Assign peaks
+    for (const pk of picked){
+      if (ions.COF && pk.fwhm >= 35){
+        pk.ion = 'COF';
+        pk.ionLabel = 'COF 骨架';
+        pk.color = _theme() === 'light' ? '#0d9488' : '#2dd4bf';
+        pk.tr = '有机 π–π* / ICT 宽带发射';
+        pk.note = `FWHM ≈ ${pk.fwhm} nm 宽峰，属共轭骨架本征荧光`;
+        continue;
+      }
+      let best = null, bestScore = Infinity;
+      for (const [ik, info] of Object.entries(LN_EM_DB)){
+        if (!ions[ik]) continue;
+        for (const ln of info.lines){
+          const d = Math.abs(pk.nm - ln.nm);
+          if (d > tol) continue;
+          if (ik === 'Tb' && ln.nm === 621 && ions.Eu && !hasTb545) continue;
+          const score = d - (ln.primary ? 0.6 : 0);
+          if (score < bestScore){
+            bestScore = score;
+            best = { ik, info, ln, d };
+          }
+        }
+      }
+      if (best){
+        pk.ion = best.ik;
+        pk.ionLabel = best.info.label;
+        pk.color = best.info.color;
+        pk.tr = best.ln.tr;
+        pk.lineNm = best.ln.nm;
+        pk.note = best.ln.note + (best.d >= 0.5 ? `（偏移 ${(pk.nm - best.ln.nm >= 0 ? '+' : '') + (pk.nm - best.ln.nm).toFixed(1)} nm）` : '');
+      } else {
+        pk.ion = 'other';
+        pk.ionLabel = '未匹配';
+        pk.color = _theme() === 'light' ? '#64748b' : '#94a3b8';
+        pk.tr = `${pk.nm.toFixed(1)} nm`;
+        pk.note = pk.fwhm >= 35 ? '未勾选 COF 宽带或非 4f–4f 窄峰' : '超出所选稀土 ±' + tol + ' nm 容差范围';
+      }
+    }
+
+    // Diagnostic ratios
+    const diag = [];
+    const findLine = (ik, nm) => picked.find(p => p.ion === ik && p.lineNm === nm);
+    const eu615 = findLine('Eu', 615), eu592 = findLine('Eu', 592);
+    if (eu615 && eu592){
+      const rPeak = eu615.relI / Math.max(1e-6, eu592.relI);
+      const a615 = integrateWindow(rel, eu615.nm, 10), a592 = integrateWindow(rel, eu592.nm, 10);
+      const rArea = a615 / Math.max(1e-6, a592);
+      const verdict = rPeak > 3 ? 'Eu³⁺ 处于明显低对称极化配位环境，红光色纯度高'
+        : rPeak >= 1 ? 'Eu³⁺ 配位环境中等不对称，电偶极跃迁占优'
+        : '磁偶极 592 nm 偏强，提示 Eu³⁺ 处于较高对称或水合环境';
+      diag.push({
+        title: 'Eu³⁺ 不对称比 R',
+        val: `峰高比 ${rPeak.toFixed(2)}`,
+        sub: `I(615)/I(592) 积分比 ${rArea.toFixed(2)} · ${verdict}`
+      });
+    }
+    const tb545 = findLine('Tb', 545);
+    if (eu615 && tb545){
+      const rET = eu615.relI / Math.max(1e-6, tb545.relI);
+      const aET = integrateWindow(rel, eu615.nm, 10) / Math.max(1e-6, integrateWindow(rel, tb545.nm, 10));
+      diag.push({
+        title: 'Eu³⁺ / Tb³⁺ 发射比',
+        val: `峰高比 ${rET.toFixed(2)}`,
+        sub: `I(615)/I(545) 积分比 ${aET.toFixed(2)} · 存在 Tb³⁺→Eu³⁺ 传能或共敏化，适于红绿比例调控`
+      });
+    }
+    const dy573 = findLine('Dy', 573), dy481 = findLine('Dy', 481);
+    if (dy573 && dy481){
+      const rYB = dy573.relI / Math.max(1e-6, dy481.relI);
+      diag.push({
+        title: 'Dy³⁺ 黄蓝比 Y/B',
+        val: `峰高比 ${rYB.toFixed(2)}`,
+        sub: 'I(573)/I(481) · 反映 Dy³⁺ 配位点对称性与黄白光调节'
+      });
+    }
+
+    // Custom ratio (user-selected l1/l2 or auto top-2 peaks)
+    let l1 = Number(opts.l1), l2 = Number(opts.l2);
+    if ((!l1 || !l2) && picked.length >= 2){
+      const top2 = picked.slice().sort((a, b) => b.relI - a.relI).slice(0, 2);
+      l1 = Math.round(top2[0].nm);
+      l2 = Math.round(top2[1].nm);
+    }
+    let customRatio = null;
+    if (l1 && l2){
+      const i1 = interpolateAt(rel, l1), i2 = Math.max(1e-6, interpolateAt(rel, l2));
+      const a1 = integrateWindow(rel, l1, 10), a2 = Math.max(1e-6, integrateWindow(rel, l2, 10));
+      customRatio = { l1, l2, rPeak: i1 / i2, rArea: a1 / a2 };
+    }
+
+    const cie = computeCIE(work);
+    return {
+      work,
+      rel,
+      peaks: picked,
+      diag,
+      customRatio,
+      cie,
+      minX: rel[0].x,
+      maxX: rel[rel.length - 1].x
+    };
+  }
+
+  /* ---- 光谱工作台状态与局部持久化轨迹 ---- */
+  function loadTraj(){
+    try {
+      const arr = JSON.parse(localStorage.getItem('cof-cie-traj') || '[]');
+      return Array.isArray(arr) ? arr.slice(0, 24) : [];
+    } catch(e){ return []; }
+  }
+  function saveTraj(arr){
+    try { localStorage.setItem('cof-cie-traj', JSON.stringify(arr.slice(0, 24))); } catch(e){}
+  }
+
+  const _sp = {
+    preset: 'triple',
+    raw: buildDemoSpectrum('triple'),
+    ions: { Eu: true, Tb: true, Sm: false, Dy: false, COF: true },
+    minRel: 5,
+    tol: 6,
+    subBase: false,
+    smooth: false,
+    l1: '',
+    l2: '',
+    sampleName: 'COF+Tb+Eu',
+    traj: loadTraj(),
+    lastAnalysis: null,
+    lastSvg: ''
+  };
+
+  function getAnalysis(){
+    const parsed = parseTwoColData(_sp.raw);
+    const res = analyzeSpectrum(parsed.pts, {
+      ions: _sp.ions,
+      tol: _sp.tol,
+      minRel: _sp.minRel,
+      subBase: _sp.subBase,
+      smooth: _sp.smooth,
+      l1: _sp.l1,
+      l2: _sp.l2
+    });
+    _sp.lastAnalysis = res;
+    return res;
+  }
+
+  function syncRatioOptions(res){
+    const s1 = document.getElementById('spL1'), s2 = document.getElementById('spL2');
+    if (!s1 || !s2) return;
+    const pks = res.peaks || [];
+    const makeOpts = (curVal, defIdx) => {
+      if (!pks.length) return '<option value="">—</option>';
+      return pks.map((p, idx) => {
+        const v = String(Math.round(p.nm));
+        const sel = curVal ? (v === String(curVal)) : (idx === defIdx);
+        return `<option value="${v}"${sel ? ' selected' : ''}>${v} nm (${_esc(p.ionLabel)})</option>`;
+      }).join('');
+    };
+    const byInt = pks.slice().sort((a, b) => b.relI - a.relI);
+    const def1 = pks.indexOf(byInt[0]);
+    const def2 = pks.indexOf(byInt[1] || byInt[0]);
+    s1.innerHTML = makeOpts(_sp.l1, Math.max(0, def1));
+    s2.innerHTML = makeOpts(_sp.l2, Math.max(0, def2));
+  }
+
+  function renderSpecFilters(box){
+    if (!box) return;
+    const ionList = [
+      ['Eu', 'Eu³⁺ (红)'], ['Tb', 'Tb³⁺ (绿)'], ['Sm', 'Sm³⁺ (橙)'], ['Dy', 'Dy³⁺ (黄蓝)'], ['COF', 'COF 宽带']
+    ];
+    const parsed0 = parseTwoColData(_sp.raw);
+    const srcLbl = _sp.preset
+      ? `${SPEC_DEMOS[_sp.preset].label} · ${parsed0.pts.length} 点`
+      : parsed0.pts.length ? `自定义光谱 · ${parsed0.pts.length} 点` : '未载入数据';
+    const pasteOpen = !_sp.preset && !_sp.raw;
+
+    box.innerHTML = `
+      <div class="fgroup">
+        <label class="sp-dropzone" id="spDropZone">
+          <b>导入或拖入荧光光谱文件</b>
+          <span>${_esc(srcLbl)} · 支持 .txt / .csv / .dat</span>
+          <input type="file" id="spFile" accept=".txt,.csv,.tsv,.dat,.asc,.xy" hidden>
+        </label>
+      </div>
+
+      <details class="facc" open>
+        <summary>标准示范谱</summary>
+        <div class="facc-body">
+          <div class="chips" id="spPresets">
+            ${Object.entries(SPEC_DEMOS).map(([k, v]) =>
+              `<button type="button" class="chip${_sp.preset===k?' on':''}" data-sp-pre="${k}" title="${_esc(v.desc)}">${_esc(v.label)}</button>`
+            ).join('')}
+          </div>
+        </div>
+      </details>
+
+      <details class="facc" open>
+        <summary>待识别离子与宽带</summary>
+        <div class="facc-body">
+          <div class="chips" id="spIons">
+            ${ionList.map(([k, lbl]) =>
+              `<button type="button" class="chip${_sp.ions[k]?' on':''}" data-ion="${k}">${lbl}</button>`
+            ).join('')}
+          </div>
+        </div>
+      </details>
+
+      <details class="facc"${pasteOpen?' open':''} id="spPasteAcc">
+        <summary>粘贴两列文本 <em class="fbadge on">${parsed0.pts.length} 点</em></summary>
+        <div class="facc-body">
+          <textarea class="sp-ta" id="spInput" rows="4" placeholder="粘贴两列荧光光谱（波长 nm, 强度），如：&#10;545, 24000&#10;615, 38000"></textarea>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px">
+            <span class="hint" style="margin:0">自动跳过表头与注释</span>
+            <button type="button" class="xbtn" id="spClr">清空</button>
+          </div>
+        </div>
+      </details>
+
+      <details class="facc">
+        <summary>寻峰与降噪 <em class="fbadge on" id="spPeakBadge">${_sp.minRel}% · ±${_sp.tol}nm</em></summary>
+        <div class="facc-body">
+          <div class="sp-ctrl"><span>寻峰阈值 ≥ <b id="spThV">${_sp.minRel}%</b></span><input type="range" id="spTh" min="2" max="25" step="1" value="${_sp.minRel}"></div>
+          <div class="sp-ctrl"><span>匹配容差 ±<b id="spTolV">${_sp.tol} nm</b></span><input type="range" id="spTol" min="2" max="12" step="1" value="${_sp.tol}"></div>
+          <div class="chips" style="margin-top:7px">
+            <button type="button" class="chip${_sp.subBase?' on':''}" id="spBaseBtn">扣除最低基线</button>
+            <button type="button" class="chip${_sp.smooth?' on':''}" id="spSmoothBtn">3点平滑降噪</button>
+          </div>
+        </div>
+      </details>
+
+      <div class="fgroup" style="border-top:1px solid var(--line);padding-top:10px;margin-top:2px">
+        <div class="flabel">自定义比率传感监控</div>
+        <div class="sp-ratio-sel">
+          <select id="spL1" aria-label="分子波长"></select>
+          <span>/</span>
+          <select id="spL2" aria-label="分母波长"></select>
+        </div>
+      </div>`;
+
+    syncRatioOptions(getAnalysis());
+
+    const ta = box.querySelector('#spInput');
+    ta.value = _sp.preset
+      ? `# [${SPEC_DEMOS[_sp.preset].label}] (${parsed0.pts.length} 点, ${parsed0.minX}–${parsed0.maxX} nm)\n` + _sp.raw.split('\n').slice(1, 5).join('\n') + '\n...'
+      : _sp.raw;
+
+    const handleLoadedFile = (f) => {
+      if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        const p = parseTwoColData(rd.result);
+        if (p.pts.length < 5){ _toast('文件未识别到有效两列光谱数据'); return; }
+        _sp.preset = '';
+        _sp.raw = rd.result;
+        _sp.l1 = ''; _sp.l2 = '';
+        _sp.sampleName = f.name.replace(/\.[^.]+$/, '');
+        renderSpecFilters(box);
+        renderSpecResultsAndRight();
+        _toast(`已导入 ${f.name}（${p.pts.length} 点）`);
+      };
+      rd.readAsText(f);
+    };
+    const dropZ = box.querySelector('#spDropZone');
+    dropZ.addEventListener('dragover', e => { e.preventDefault(); dropZ.classList.add('drag'); });
+    dropZ.addEventListener('dragleave', () => dropZ.classList.remove('drag'));
+    dropZ.addEventListener('drop', e => {
+      e.preventDefault(); dropZ.classList.remove('drag');
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      handleLoadedFile(f);
+    });
+
+    let taT = null;
+    const syncSourceMeta = txt => {
+      const p0 = parseTwoColData(txt);
+      const sp = box.querySelector('#spDropZone span');
+      const bd = box.querySelector('#spPasteAcc .fbadge');
+      if (sp) sp.textContent = (p0.pts.length ? `自定义光谱 · ${p0.pts.length} 点` : '未载入数据') + ' · 支持 .txt / .csv / .dat';
+      if (bd) bd.textContent = `${p0.pts.length} 点`;
+    };
+    ta.addEventListener('input', () => {
+      clearTimeout(taT);
+      const val = ta.value;
+      taT = setTimeout(() => {
+        _sp.preset = '';
+        _sp.raw = val;
+        _sp.l1 = ''; _sp.l2 = '';
+        box.querySelectorAll('[data-sp-pre]').forEach(b => b.classList.remove('on'));
+        syncSourceMeta(val);
+        renderSpecResultsAndRight();
+      }, 220);
+    });
+    box.querySelector('#spFile').onchange = e => {
+      handleLoadedFile(e.target.files && e.target.files[0]);
+      e.target.value = '';
+    };
+    box.querySelector('#spClr').onclick = () => {
+      _sp.preset = '';
+      _sp.raw = '';
+      _sp.l1 = ''; _sp.l2 = '';
+      ta.value = '';
+      box.querySelectorAll('[data-sp-pre]').forEach(b => b.classList.remove('on'));
+      syncSourceMeta('');
+      renderSpecResultsAndRight();
+    };
+    box.querySelectorAll('[data-sp-pre]').forEach(btn => {
+      btn.onclick = () => {
+        const k = btn.dataset.spPre;
+        _sp.preset = k;
+        _sp.raw = SPEC_DEMOS[k].text();
+        _sp.l1 = ''; _sp.l2 = '';
+        _sp.sampleName = k === 'triple' ? 'COF+Tb+Eu' : k === 'eu' ? 'Eu-PDA' : k === 'tb' ? 'Tb-COF' : '白光COF';
+        renderSpecFilters(box);
+        renderSpecResultsAndRight();
+      };
+    });
+    box.querySelectorAll('[data-ion]').forEach(btn => {
+      btn.onclick = () => {
+        const k = btn.dataset.ion;
+        _sp.ions[k] = !_sp.ions[k];
+        btn.classList.toggle('on', _sp.ions[k]);
+        renderSpecResultsAndRight();
+      };
+    });
+    const syncPkBadge = () => {
+      const b = box.querySelector('#spPeakBadge');
+      if (b) b.textContent = `${_sp.minRel}% · ±${_sp.tol}nm`;
+    };
+    box.querySelector('#spTh').oninput = e => {
+      _sp.minRel = Number(e.target.value) || 5;
+      box.querySelector('#spThV').textContent = _sp.minRel + '%';
+      syncPkBadge();
+      renderSpecResultsAndRight();
+    };
+    box.querySelector('#spTol').oninput = e => {
+      _sp.tol = Number(e.target.value) || 6;
+      box.querySelector('#spTolV').textContent = _sp.tol + ' nm';
+      syncPkBadge();
+      renderSpecResultsAndRight();
+    };
+    box.querySelector('#spBaseBtn').onclick = () => {
+      _sp.subBase = !_sp.subBase;
+      box.querySelector('#spBaseBtn').classList.toggle('on', _sp.subBase);
+      renderSpecResultsAndRight();
+    };
+    box.querySelector('#spSmoothBtn').onclick = () => {
+      _sp.smooth = !_sp.smooth;
+      box.querySelector('#spSmoothBtn').classList.toggle('on', _sp.smooth);
+      renderSpecResultsAndRight();
+    };
+    box.querySelector('#spL1').onchange = e => { _sp.l1 = e.target.value; renderSpecResultsAndRight(); };
+    box.querySelector('#spL2').onchange = e => { _sp.l2 = e.target.value; renderSpecResultsAndRight(); };
+  }
+
+  function renderSpecResultsAndRight(){
+    const res = getAnalysis();
+    syncRatioOptions(res);
+    renderSpecMain(document.getElementById('cards'), res);
+    renderSpecRight(document.getElementById('detail'), res);
+    if (typeof updateHeaderStats === 'function') updateHeaderStats(res);
+  }
+
+  function renderSpecMain(box, res){
+    if (!box) return;
+    res = res || getAnalysis();
+    const cntEl = document.getElementById('cnt');
+    if (cntEl) cntEl.textContent = res.work.length ? `已识别 ${res.peaks.length} 个发射峰（${res.minX.toFixed(0)}–${res.maxX.toFixed(0)} nm）` : '等待导入光谱';
+
+    if (!res.work.length){
+      box.innerHTML = `<div class="empty">请在左侧选择内置示范谱，或上传 / 粘贴两列发射光谱（波长 nm, 强度）。</div>`;
+      _sp.lastSvg = '';
+      return;
+    }
+
+    const xMin = Math.min(380, Math.floor(res.minX / 10) * 10);
+    const xMax = Math.max(720, Math.ceil(res.maxX / 10) * 10);
+    const W = 680, H = 274, padL = 42, padR = 16, padT = 28, padB = 38;
+    const pw = W - padL - padR, ph = H - padT - padB;
+    const px = x => padL + ((x - xMin) / Math.max(1, xMax - xMin)) * pw;
+    const py = y => padT + ph - (y / 100) * ph;
+
+    const isLight = _theme() === 'light';
+    const cBg = isLight ? '#ffffff' : '#101622';
+    const cGrid = isLight ? '#e2e8f0' : '#222b3d';
+    const cAxis = isLight ? '#94a3b8' : '#465572';
+    const cTxt = isLight ? '#475569' : '#94a3b8';
+    const cCurve = isLight ? '#0f172a' : '#e2e8f0';
+
+    const stride = Math.max(1, Math.floor(res.rel.length / 900));
+    let curveD = '';
+    for (let i = 0; i < res.rel.length; i += stride){
+      curveD += (i ? 'L' : 'M') + px(res.rel[i].x).toFixed(1) + ',' + py(res.rel[i].y).toFixed(1);
+    }
+    const areaD = curveD + `L${px(res.maxX).toFixed(1)},${py(0).toFixed(1)}L${px(res.minX).toFixed(1)},${py(0).toFixed(1)}Z`;
+
+    // Non-overlapping peak annotations
+    const pksSorted = res.peaks.slice().sort((a, b) => b.relI - a.relI);
+    const placed = [];
+    for (const pk of pksSorted){
+      if (placed.length >= 10) break;
+      const xPx = px(pk.nm);
+      if (placed.some(q => Math.abs(q.xPx - xPx) < 42)) continue;
+      placed.push({ pk, xPx });
+    }
+
+    const ticks = [];
+    for (let t = Math.ceil(xMin / 50) * 50; t <= xMax; t += 50) ticks.push(t);
+
+    // Visible spectrum rainbow gradient stops covering xMin..xMax
+    const stops = [
+      [380, '#6d28d9'], [420, '#4f46e5'], [450, '#2563eb'], [490, '#06b6d4'],
+      [530, '#22c55e'], [570, '#eab308'], [600, '#f97316'], [640, '#ef4444'], [720, '#991b1b']
+    ].map(([nm, col]) => {
+      const pct = Math.max(0, Math.min(100, ((nm - xMin) / Math.max(1, xMax - xMin)) * 100));
+      return `<stop offset="${pct.toFixed(1)}%" stop-color="${col}"/>`;
+    }).join('');
+
+    const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" id="specMainSvg" style="display:block;border-radius:8px">
+      <defs>
+        <linearGradient id="visRainbow" x1="0%" y1="0%" x2="100%" y2="0%">${stops}</linearGradient>
+        <linearGradient id="spArea" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--acc)" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="var(--acc)" stop-opacity="0.01"/>
+        </linearGradient>
+      </defs>
+      <rect x="0" y="0" width="${W}" height="${H}" fill="${cBg}" rx="8"/>
+      ${ticks.map(t => `<g>
+        <line x1="${px(t).toFixed(1)}" y1="${padT}" x2="${px(t).toFixed(1)}" y2="${padT+ph}" stroke="${cGrid}" stroke-width="1"/>
+        <text x="${px(t).toFixed(1)}" y="${H-8}" font-size="10" fill="${cTxt}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">${t}</text>
+      </g>`).join('')}
+      <rect x="${padL}" y="${padT+ph+4}" width="${pw}" height="5" rx="2.5" fill="url(#visRainbow)" opacity="0.88"/>
+      <line x1="${padL}" y1="${padT+ph}" x2="${W-padR}" y2="${padT+ph}" stroke="${cAxis}" stroke-width="1"/>
+      <text x="${W-padR}" y="${H-8}" font-size="9.5" fill="${cTxt}" text-anchor="end">nm</text>
+      <text x="14" y="${H/2}" font-size="10" fill="${cTxt}" text-anchor="middle" transform="rotate(-90 14 ${H/2})">归一化强度 (%)</text>
+      <path d="${areaD}" fill="url(#spArea)"/>
+      <path d="${curveD}" fill="none" stroke="${cCurve}" stroke-width="1.65" stroke-linejoin="round"/>
+      ${placed.map(({ pk, xPx }) => {
+        const yP = py(pk.relI);
+        const yTxt = Math.max(15, yP - 9);
+        const lbl = pk.ion === 'COF' ? `COF ${pk.nm.toFixed(0)}`
+          : pk.ion !== 'other' ? `${pk.ionLabel.replace('³⁺','')} ${pk.nm.toFixed(0)}`
+          : `${pk.nm.toFixed(0)}`;
+        return `<g>
+          <circle cx="${xPx.toFixed(1)}" cy="${yP.toFixed(1)}" r="3.4" fill="${pk.color}"/>
+          <text x="${xPx.toFixed(1)}" y="${yTxt.toFixed(1)}" font-size="9.5" font-weight="600" fill="${pk.color}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">${_esc(lbl)}</text>
+        </g>`;
+      }).join('')}
+      <line id="spCrossX" x1="0" y1="${padT}" x2="0" y2="${padT+ph}" stroke="${cTxt}" stroke-dasharray="3 3" stroke-opacity="0" stroke-width="1"/>
+    </svg>`;
+
+    _sp.lastSvg = svgStr.replace(/var\(--acc\)/g, isLight ? '#0d9488' : '#2dd4bf');
+
+    const ratioCardsHtml = res.diag.map(d => `
+      <div class="sp-diag-card">
+        <div class="sp-diag-hd"><span>${_esc(d.title)}</span><b>${_esc(d.val)}</b></div>
+        <div class="sp-diag-sub">${_esc(d.sub)}</div>
+      </div>`).join('')
+      + (res.customRatio ? `
+      <div class="sp-diag-card custom">
+        <div class="sp-diag-hd"><span>自定义比率 I(${res.customRatio.l1})/I(${res.customRatio.l2})</span><b>峰高比 ${res.customRatio.rPeak.toFixed(2)}</b></div>
+        <div class="sp-diag-sub">积分比 (±10 nm) ${res.customRatio.rArea.toFixed(2)} · 适于比率传感定量对比</div>
+      </div>` : '');
+
+    box.innerHTML = `
+      <div class="sp-card">
+        <div class="sp-plot-box" id="spPlotBox">${svgStr}</div>
+        <div class="pxrd-readout" id="spReadout">将鼠标移入发射光谱查看任意波长即时强度（底部为 380–780 nm 可见光波段色带）</div>
+      </div>
+      ${ratioCardsHtml ? `<div class="sp-diag-grid">${ratioCardsHtml}</div>` : ''}
+      <div class="sp-card" style="margin-top:12px">
+        <div class="sp-sec-hd"><span>自动标峰与跃迁归属（${res.peaks.length} 个峰）</span><span class="hint" style="margin:0">宽带 FWHM ≥ 35 nm 自动区分于稀土锐峰</span></div>
+        ${res.peaks.length ? `<div class="pk-tbl sp-tbl">
+          <div class="pk-tr pk-th"><span>峰位</span><span>相对强度</span><span>半峰宽</span><span>归属与跃迁</span><span>判据说明</span></div>
+          ${res.peaks.map(p => `<div class="pk-tr">
+            <span style="font-weight:600">${p.nm.toFixed(1)} nm</span>
+            <span>${p.relI.toFixed(1)}%</span>
+            <span>${p.fwhm.toFixed(1)} nm</span>
+            <span><i class="sp-dot" style="background:${p.color}"></i><b>${_esc(p.ionLabel)}</b> ${_esc(p.tr)}</span>
+            <span class="sp-note">${_esc(p.note)}</span>
+          </div>`).join('')}
+        </div>` : '<div class="hint">当前阈值下未检测到显著发射峰，请调低左侧「寻峰阈值」。</div>'}
+      </div>`;
+
+    const svgEl = box.querySelector('#specMainSvg');
+    const cross = box.querySelector('#spCrossX');
+    const read = box.querySelector('#spReadout');
+    if (svgEl && cross && read){
+      svgEl.addEventListener('mousemove', e => {
+        const rect = svgEl.getBoundingClientRect();
+        const sx = ((e.clientX - rect.left) / rect.width) * W;
+        if (sx < padL || sx > W - padR){ cross.setAttribute('stroke-opacity', '0'); return; }
+        const nm = xMin + ((sx - padL) / pw) * (xMax - xMin);
+        const val = interpolateAt(res.rel, nm);
+        cross.setAttribute('x1', sx.toFixed(1));
+        cross.setAttribute('x2', sx.toFixed(1));
+        cross.setAttribute('stroke-opacity', '0.55');
+        read.innerHTML = `<b>λ = ${nm.toFixed(1)} nm</b> · 归一化强度 ${val.toFixed(1)}%`;
+      });
+      svgEl.addEventListener('mouseleave', () => cross.setAttribute('stroke-opacity', '0'));
+    }
+  }
+
+  function drawCieCanvas(canvas, curCie, traj){
+    if (!canvas || !canvas.getContext) return;
+    const isLight = _theme() === 'light';
+    const dpr = Math.min(2.5, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+    const cssSize = Math.max(260, Math.min(344, canvas.parentElement ? canvas.parentElement.clientWidth - 20 : 320));
+    canvas.style.width = cssSize + 'px';
+    canvas.style.height = cssSize + 'px';
+    canvas.width = Math.round(cssSize * dpr);
+    canvas.height = Math.round(cssSize * dpr);
+
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const W = cssSize, H = cssSize;
+    const padL = 36, padR = 18, padT = 20, padB = 30;
+    const pw = W - padL - padR, ph = H - padT - padB;
+    const maxX = 0.80, maxY = 0.90;
+    const px = x => padL + (x / maxX) * pw;
+    const py = y => padT + ph - (y / maxY) * ph;
+
+    ctx.fillStyle = isLight ? '#ffffff' : '#0e131e';
+    ctx.fillRect(0, 0, W, H);
+
+    // Clip to CIE horseshoe and render true sRGB color fill
+    const locus = CIE_LOCUS.filter(p => p.nm <= 700);
+    ctx.save();
+    ctx.beginPath();
+    locus.forEach((p, idx) => {
+      if (idx === 0) ctx.moveTo(px(p.x), py(p.y));
+      else ctx.lineTo(px(p.x), py(p.y));
+    });
+    ctx.closePath();
+    ctx.clip();
+
+    const stepPx = 2;
+    for (let cy = padT; cy <= padT + ph; cy += stepPx){
+      const yv = ((padT + ph - cy) / ph) * maxY;
+      if (yv <= 0) continue;
+      for (let cx = padL; cx <= padL + pw; cx += stepPx){
+        const xv = ((cx - padL) / pw) * maxX;
+        if (xv + yv > 1.002) continue;
+        ctx.fillStyle = xyzToHex(xv, yv);
+        ctx.fillRect(cx, cy, stepPx + 0.5, stepPx + 0.5);
+      }
+    }
+    ctx.restore();
+
+    // Grid inside axis area
+    ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.10)' : 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1;
+    for (let g = 0.2; g <= 0.8 + 1e-6; g += 0.2){
+      ctx.beginPath(); ctx.moveTo(px(g), padT); ctx.lineTo(px(g), padT + ph); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(padL, py(g)); ctx.lineTo(padL + pw, py(g)); ctx.stroke();
+    }
+
+    // sRGB gamut triangle (D65)
+    const srgbVerts = [[0.64, 0.33], [0.30, 0.60], [0.15, 0.06]];
+    ctx.save();
+    ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = 'rgba(255,255,255,0.68)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    srgbVerts.forEach(([vx, vy], i) => { if (i === 0) ctx.moveTo(px(vx), py(vy)); else ctx.lineTo(px(vx), py(vy)); });
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+
+    // Horseshoe outer border
+    ctx.strokeStyle = isLight ? '#0f172a' : '#e2e8f0';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    locus.forEach((p, i) => { if (i === 0) ctx.moveTo(px(p.x), py(p.y)); else ctx.lineTo(px(p.x), py(p.y)); });
+    ctx.closePath();
+    ctx.stroke();
+
+    // Spectral locus wavelength ticks pushed radially outward from white point E
+    const wlMarks = [460, 480, 505, 525, 560, 580, 600, 630, 680];
+    ctx.font = '8.5px ui-monospace, Menlo, monospace';
+    ctx.fillStyle = isLight ? '#475569' : '#cbd5e1';
+    ctx.textAlign = 'center';
+    const ecx = px(0.32), ecy = py(0.32);
+    for (const nm of wlMarks){
+      const p = CIE_LOCUS.find(u => u.nm === nm);
+      if (!p) continue;
+      const gx = px(p.x), gy = py(p.y);
+      ctx.fillRect(gx - 1.5, gy - 1.5, 3, 3);
+      const vx = gx - ecx, vy = gy - ecy;
+      const vlen = Math.max(1, Math.hypot(vx, vy));
+      const off = p.y > 0.72 ? 10 : 12;
+      ctx.fillText(String(nm), gx + (vx / vlen) * off, gy + (vy / vlen) * off + 3);
+    }
+
+    // Equal-energy white E (0.3333, 0.3333)
+    const ex = px(1 / 3), ey = py(1 / 3);
+    ctx.strokeStyle = 'rgba(15,23,42,0.85)';
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(ex, ey, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 9px sans-serif';
+    ctx.fillText('E', ex + 5, ey - 3);
+
+    // Axes frame & labels
+    ctx.strokeStyle = isLight ? '#64748b' : '#465572';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(padL, padT, pw, ph);
+    ctx.fillStyle = isLight ? '#475569' : '#94a3b8';
+    ctx.font = '9.5px ui-monospace, Menlo, monospace';
+    for (let g = 0; g <= 0.8 + 1e-6; g += 0.2){
+      ctx.textAlign = 'center';
+      ctx.fillText(g.toFixed(1), px(g), padT + ph + 12);
+      ctx.textAlign = 'right';
+      ctx.fillText(g.toFixed(1), padL - 5, py(g) + 3);
+    }
+    ctx.textAlign = 'center';
+    ctx.fillText('CIE x', padL + pw / 2, H - 4);
+    ctx.save();
+    ctx.translate(10, padT + ph / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText('CIE y', 0, 0);
+    ctx.restore();
+
+    // Multi-sample trajectory polyline + numbered markers
+    if (traj && traj.length){
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      traj.forEach((pt, i) => {
+        if (i === 0) ctx.moveTo(px(pt.x), py(pt.y));
+        else ctx.lineTo(px(pt.x), py(pt.y));
+      });
+      ctx.stroke();
+
+      traj.forEach((pt, i) => {
+        const cx = px(pt.x), cy = py(pt.y);
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(cx, cy, 7.2, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 8.5px ui-monospace, Menlo, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(i + 1), cx, cy + 3);
+      });
+    }
+
+    // Current sample glowing crosshair
+    if (curCie){
+      const sx = px(curCie.x), sy = py(curCie.y);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(sx, sy, 6.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(sx, sy, 6.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(sx - 10, sy); ctx.lineTo(sx - 4, sy);
+      ctx.moveTo(sx + 4, sy);  ctx.lineTo(sx + 10, sy);
+      ctx.moveTo(sx, sy - 10); ctx.lineTo(sx, sy - 4);
+      ctx.moveTo(sx, sy + 4);  ctx.lineTo(sx, sy + 10);
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+
+  function renderSpecRight(box, res){
+    if (!box) return;
+    res = res || getAnalysis();
+    const c = res.cie;
+    const coordStr = c ? `(${c.x.toFixed(4)}, ${c.y.toFixed(4)})` : '—';
+    const domStr = !c ? '—' : c.purple
+      ? `品红域${c.compNm ? `（互补 ${Math.round(c.compNm)} nm）` : ''}`
+      : c.domNm ? `${c.domNm.toFixed(1)} nm` : '白光中心';
+
+    box.innerHTML = `
+      <div class="wb">
+        <div class="wbhd"><h3>CIE 1931 色度图与轨迹</h3><span>2° 标准观察者</span></div>
+        <div class="cie-canvas-wrap">
+          <canvas id="cieCanvas" aria-label="CIE 1931 色度图"></canvas>
+        </div>
+        <div class="cie-swatch-row">
+          <span class="cie-swatch" style="background:${c ? c.hex : 'var(--neutral)'}"></span>
+          <div>
+            <div class="cie-coord">${coordStr}</div>
+            <div class="cie-sub">${c ? `纯度 ${c.purity.toFixed(1)}% · 主波长 ${domStr}` : '光谱需覆盖 380–780 nm 区间'}</div>
+          </div>
+          ${c ? `<button type="button" class="mini-cp" id="cieCopyBtn" style="margin-left:auto">复制坐标</button>` : ''}
+        </div>
+        <div class="kv" style="margin-top:8px"><span class="k">相关色温</span><span class="v">${c && c.cct ? c.cct + ' K' : '—（高纯单色 / 窄带光）'}</span></div>
+        <div class="wbrow" style="margin-top:8px">
+          <button type="button" id="cieSavePng" ${c ? '' : 'disabled'}>导出 CIE 图 (PNG)</button>
+          <button type="button" id="spExpSvgRight" ${_sp.lastSvg ? '' : 'disabled'}>导出光谱图 (SVG)</button>
+        </div>
+      </div>
+
+      <div class="rxsec">
+        <h3>多样本变色轨迹记录（${_sp.traj.length}）</h3>
+        <div class="cie-traj-add">
+          <input class="search" id="trajLabel" value="${_esc(_sp.sampleName)}" placeholder="样本标签，如 pH=3 / Cu²⁺ 50μM">
+          <button type="button" class="xbtn acc" id="trajAddBtn" ${c ? '' : 'disabled'}>＋ 记入轨迹</button>
+        </div>
+        <div class="hint" style="margin:6px 0 8px">依次载入不同浓度/比例的光谱并记入轨迹，可在上方 CIE 图实时画出连续变色路径（本地持久保存）。</div>
+        <div id="trajList">
+          ${_sp.traj.length ? _sp.traj.map((pt, idx) => `
+            <div class="traj-row">
+              <span class="traj-num">${idx + 1}</span>
+              <span class="traj-dot" style="background:${_esc(pt.hex)}"></span>
+              <span class="traj-lbl">${_esc(pt.label)}</span>
+              <span class="traj-xy">(${pt.x.toFixed(3)}, ${pt.y.toFixed(3)})</span>
+              <button type="button" class="traj-del" data-tdel="${idx}" title="删除该点">✕</button>
+            </div>`).join('')
+            : '<div class="hint" style="margin:0">暂无轨迹点。可先切换「示范谱」并连续点击「记入轨迹」体验路径绘制。</div>'}
+        </div>
+        ${_sp.traj.length ? '<button type="button" class="wb-clr" id="trajClr" style="margin-top:8px">清空全部轨迹</button>' : ''}
+      </div>`;
+
+    drawCieCanvas(box.querySelector('#cieCanvas'), c, _sp.traj);
+
+    const cpBtn = box.querySelector('#cieCopyBtn');
+    if (cpBtn && c) cpBtn.onclick = () => _copy(`${c.x.toFixed(4)}, ${c.y.toFixed(4)}`, ok => {
+      cpBtn.textContent = ok ? '已复制' : '失败';
+      setTimeout(() => { cpBtn.textContent = '复制坐标'; }, 1200);
+    });
+    const pngBtn = box.querySelector('#cieSavePng');
+    if (pngBtn) pngBtn.onclick = () => {
+      const cvs = box.querySelector('#cieCanvas');
+      if (!cvs) return;
+      cvs.toBlob(blob => {
+        if (blob) triggerBlobDownload(blob, (_sp.sampleName || 'COF') + '_CIE1931.png');
+        _toast('已导出 CIE 1931 色度图 PNG');
+      });
+    };
+    const svgBtn = box.querySelector('#spExpSvgRight');
+    if (svgBtn) svgBtn.onclick = exportSpecSvg;
+
+    const addBtn = box.querySelector('#trajAddBtn');
+    if (addBtn && c) addBtn.onclick = () => {
+      const lblInput = box.querySelector('#trajLabel');
+      const lbl = (lblInput && lblInput.value.trim()) || `样本 ${_sp.traj.length + 1}`;
+      _sp.sampleName = lbl;
+      _sp.traj.push({ label: lbl, x: c.x, y: c.y, hex: c.hex });
+      saveTraj(_sp.traj);
+      renderSpecRight(box, res);
+      _toast(`已记入轨迹点 #${_sp.traj.length}: ${lbl}`);
+    };
+    box.querySelectorAll('[data-tdel]').forEach(b => {
+      b.onclick = () => {
+        _sp.traj.splice(Number(b.dataset.tdel), 1);
+        saveTraj(_sp.traj);
+        renderSpecRight(box, res);
+      };
+    });
+    const clrBtn = box.querySelector('#trajClr');
+    if (clrBtn) clrBtn.onclick = () => {
+      _sp.traj = [];
+      saveTraj(_sp.traj);
+      renderSpecRight(box, res);
+    };
+  }
+
+  function exportSpecSvg(){
+    if (!_sp.lastSvg) return;
+    const fn = (_sp.sampleName || 'COF_PL').replace(/[^\w\-.]+/g, '_') + '_spectrum.svg';
+    triggerBlobDownload(new Blob([_sp.lastSvg], { type: 'image/svg+xml;charset=utf-8' }), fn);
+    _toast(`已导出 ${fn}`);
+  }
+
+  function onThemeChange(){
+    if (typeof S !== 'undefined' && S.view === 'spec'){
+      renderSpecResultsAndRight();
+    }
+    const dlg3d = document.getElementById('mol3dDlg');
+    if (dlg3d && dlg3d.open && _m3d.viewer){
+      render3dModel();
+    }
+    const dlgPx = document.getElementById('pxrdDlg');
+    if (dlgPx && dlgPx.open){
+      renderPxrdModalPlot();
+    }
+  }
+
+  global.LabTools = {
+    parseTwoColData,
+    expandCifSupercell,
+    load3Dmol,
+    open3dModal,
+    pxrdProfile,
+    pxrdMiniSvg,
+    openPxrdModal,
+    CIE_CMF_5NM,
+    LN_EM_DB,
+    SPEC_DEMOS,
+    computeCIE,
+    analyzeSpectrum,
+    getAnalysis,
+    drawCieCanvas,
+    renderSpecFilters,
+    renderSpecMain,
+    renderSpecRight,
+    exportSpecSvg,
+    onThemeChange
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
