@@ -233,7 +233,7 @@
         <div class="mol3d-overlay" id="mol3dOverlay">正在按需载入 3D 引擎与骨架数据…</div>
       </div>
       <div class="xdlg-ft">
-        <span class="hint" style="margin:0">左键拖转 · 滚轮缩放 · 右键平移。层间距 c = 3.60 Å 为 pyCOFBuilder 默认值，仅供孔道与拓扑观察。</span>
+        <span class="hint" id="mol3dHint" style="margin:0">左键拖转 · 滚轮缩放 · 右键平移。层间距 c = 3.60 Å 为 pyCOFBuilder 默认值，仅供孔道与拓扑观察。</span>
         <span class="mol3d-atoms" id="mol3dAtoms"></span>
       </div>`;
 
@@ -366,7 +366,14 @@
     const ms = key.split('|').map(id => _monomers().find(m => m.id === id)).filter(Boolean);
     const pairLabel = ms.length === 2 ? `${ms[0].abbr} + ${ms[1].abbr}` : rec.name;
     dlg.querySelector('#mol3dTitle').textContent = `${pairLabel} · 3D 晶体孔道`;
-    dlg.querySelector('#mol3dMeta').textContent = `${rec.sg} · ${rec.cell}`;
+    const poreTxt = rec.lcd != null ? ` · LCD ${rec.lcd} Å · SA ${rec.sa} m²/g` : '';
+    dlg.querySelector('#mol3dMeta').textContent = `${rec.sg} · ${rec.cell}${poreTxt}`;
+    const hint3d = dlg.querySelector('#mol3dHint');
+    if (hint3d){
+      hint3d.textContent = rec.opt
+        ? `左键拖转 · 滚轮缩放 · 右键平移。已通过 Colab GPU ${rec.opt}（含 D3 色散）全晶胞弛豫（c = ${rec.c_opt ?? '—'} Å）。`
+        : '左键拖转 · 滚轮缩放 · 右键平移。层间距 c = 3.60 Å 为 pyCOFBuilder 默认值，仅供孔道与拓扑观察。';
+    }
     const overlay = dlg.querySelector('#mol3dOverlay');
     overlay.style.display = 'flex';
     overlay.innerHTML = '正在按需载入 3D 引擎与骨架数据…';
@@ -677,7 +684,7 @@
         </details>
       </div>
       <div class="xdlg-ft">
-        <span class="hint" style="margin:0">模拟谱采用 pseudo-Voigt 展宽（Cu Kα, λ = 1.54184 Å）。P1 模型的 c 轴为 3.60 Å 默认值，(001) 峰位仅供参考。</span>
+        <span class="hint" id="pxrdHint" style="margin:0">模拟谱采用 pseudo-Voigt 展宽（Cu Kα, λ = 1.54184 Å）。P1 模型的 c 轴为 3.60 Å 默认值，(001) 峰位仅供参考。</span>
       </div>`;
 
     dlg.querySelector('#pxrdClose').onclick = () => dlg.close();
@@ -938,6 +945,12 @@
     const pairLabel = ms.length === 2 ? `${ms[0].abbr} + ${ms[1].abbr}` : rec.name;
     dlg.querySelector('#pxrdTitle').textContent = `${pairLabel} · 模拟 PXRD 与实测对比`;
     dlg.querySelector('#pxrdMeta').textContent = `${rec.sg} · ${rec.cell} · Cu Kα (λ = 1.54184 Å)`;
+    const pHint = dlg.querySelector('#pxrdHint');
+    if (pHint){
+      pHint.textContent = rec.opt
+        ? `模拟谱采用 pseudo-Voigt 展宽（Cu Kα, λ = 1.54184 Å），基于 Colab GPU ${rec.opt}（含 D3 色散）弛豫晶胞（c = ${rec.c_opt ?? '—'} Å）计算。`
+        : '模拟谱采用 pseudo-Voigt 展宽（Cu Kα, λ = 1.54184 Å）。P1 模型的 c 轴为 3.60 Å 默认值，(001) 峰位仅供参考。';
+    }
     renderPxrdModalPlot();
     if (!dlg.open) dlg.showModal();
   }

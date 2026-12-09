@@ -1592,6 +1592,324 @@ const MONOMERS = [
     papers: [
       { t: 'Chemically stable polyarylether-based covalent organic frameworks (JUC-505)', j: 'Nat. Chem. 2019, 11, 587', doi: '10.1038/s41557-019-0238-5' }
     ]
+  },
+
+  /* ========== 第十三批：2026-12-08 科研军火库扩充（22 个高价值/课题契合单体） ========== */
+  {
+    id: 'DTFP', abbr: 'DTFP', role: 'C3', type: 'node', conf: 'A', cas: '58343-11-6', span: 'S',
+    cn: '2,4-二羟基-1,3,5-苯三甲醛', en: '2,4-dihydroxybenzene-1,3,5-tricarbaldehyde',
+    formula: 'C₉H₆O₅', core: '苯（二羟基）',
+    smiles: 'C1=C(C(=C(C(=C1C=O)O)C=O)O)C=O',
+    alias: ['2,4-dihydroxybenzene-1,3,5-tricarbaldehyde', '2,4-dihydroxy-1,3,5-triformylbenzene', '2,4,6-triformylresorcinol', 'DTFP', '二羟基苯三甲醛'],
+    cof: ['CHO'], free: ['OH'], orthoOH: false,
+    caveat: '三个醛基共享两个邻羟基（至多 2/3 酮烯胺 + 1/3 亚胺混合键），本库将 orthoOH 记为 false 以防按满键 β-酮烯胺误算计量；配酰肼走腙键时不受此限。',
+    freeNote: '2 个邻羟基构成 2/3 酮烯胺/分子内氢键保护，兼具浅色低自吸收与较高 T₁ 能级',
+    why: '补齐 TFB(0-OH) → HTPB(1-OH) → DTFP(2-OH) → Tp(3-OH) 梯度邻羟基拼图（Nat. Commun. 2023）。相比满羟基 Tp，减少一个羟基可显著消除深橙红内滤效应并抬高三线态 T₁，配 DETH/DBTH/2,6-PDH 酰肼构筑浅色耐水 Eu³⁺ 发光 COF 极稳。',
+    tags: ['梯度邻羟基', '2-OH 中间态', '浅色酮烯胺', '课题二方案 B'],
+    papers: [
+      { t: 'Tuning excited state electronic structure and charge transport in COFs (TFB/HTPB/DTFP/Tp-DETH)', j: 'Nat. Commun. 2023, 14, 1525', doi: '10.1038/s41467-023-36710-x' }
+    ]
+  },
+  {
+    id: 'DBTB', abbr: 'DBTB', role: 'C4', type: 'node', conf: 'A', cas: '286385-47-5', span: 'M',
+    cn: '4,4′-二羟基联苯-3,3′,5,5′-四甲醛', en: "4,4'-dihydroxy-[1,1'-biphenyl]-3,3',5,5'-tetracarbaldehyde",
+    formula: 'C₁₆H₁₀O₆', core: '联苯（双邻羟基四醛）',
+    smiles: 'C1=C(C=C(C(=C1C=O)O)C=O)C2=CC(=C(C(=C2)C=O)O)C=O',
+    alias: ["4,4'-dihydroxy-[1,1'-biphenyl]-3,3',5,5'-tetracarbaldehyde", "3,3',5,5'-tetraformyl-4,4'-biphenyldiol", 'DBTB', '二羟基联苯四甲醛'],
+    cof: ['CHO'], free: ['OH'], orthoOH: false,
+    caveat: '四个醛基共享两个邻羟基（至多 1/2 酮烯胺），orthoOH 记为 false；与 DETH 等酰肼反应时按腙键计算，同时注意光照下易产生光生自由基（可能淬灭常亮稀土，适合光门控防伪开关）。',
+    freeNote: '两个 4,4′-酚羟基各邻接两侧醛基，形成分子内氢键与光致互变/自由基开关中心',
+    why: '2024 Nat. Commun. 光致变色明星四醛：配 DETH 超声 1 h 即可宏量（>10 g）得高结晶 COF，50 次光照循环不分解。用于稀土体系时可做“光致自由基可逆开关调控发光”的动态加密/防伪材料。',
+    tags: ['C4 邻羟基四醛', '超声 1h 宏量', '光致变色', '光门控开关'],
+    papers: [
+      { t: 'DBTB-DETH-COF reversible photochromic framework via rapid sonochemical synthesis', j: 'Nat. Commun. 2024, 15, 8484', doi: '10.1038/s41467-024-52788-3' }
+    ]
+  },
+  {
+    id: 'DHI', abbr: 'DHI', role: 'C2v', type: 'linker', conf: 'A', cas: '14969-34-7', span: 'S',
+    cn: '4,6-二羟基间苯二甲醛', en: '4,6-dihydroxyisophthalaldehyde',
+    formula: 'C₈H₆O₄', core: '间苯二酚（邻羟基 C2v）',
+    smiles: 'C1=C(C(=CC(=C1C=O)O)O)C=O',
+    alias: ['4,6-dihydroxyisophthalaldehyde', '4,6-dihydroxybenzene-1,3-dicarbaldehyde', 'DHI', '4,6-二羟基间苯二甲醛'],
+    cof: ['CHO'], free: ['OH'], orthoOH: true,
+    freeNote: '两个酚羟基均位于醛基邻位（orthoOH: true），120° 折角提供异孔 β-酮烯胺与 ESIPT 发光位点',
+    why: 'DHTA（对位线性）的 120° 折角 C2v 孪生体，且两醛均有邻羟基可走满键 β-酮烯胺。配 TAPT/TAPB/TAPPy/HATP 可切出异孔耐水 ESIPT 骨架，共轭短、发射停留在蓝绿区，不与 Eu³⁺ 592/615 nm 叠峰。',
+    tags: ['C2v 折角二醛', 'β-酮烯胺', '短共轭 ESIPT', 'DHTA 异构对照'],
+    papers: [
+      { t: '邻羟基间苯二甲醛基折角 β-酮烯胺与 ESIPT 发光 COF（DHTA 异构体）', j: '—', doi: '' }
+    ]
+  },
+  {
+    id: 'DHBPDA', abbr: 'DHBPDA', role: 'C2', type: 'linker', conf: 'A', cas: '14969-32-5', span: 'M',
+    cn: '3,3′-二羟基联苯-4,4′-二甲醛', en: "3,3'-dihydroxy-[1,1'-biphenyl]-4,4'-dicarbaldehyde",
+    formula: 'C₁₄H₁₀O₄', core: '联苯（邻羟基）',
+    smiles: 'C1=CC(=C(C=C1C2=CC(=C(C=C2)C=O)O)O)C=O',
+    alias: ["3,3'-dihydroxy-[1,1'-biphenyl]-4,4'-dicarbaldehyde", "3,3'-dihydroxybiphenyl-4,4'-dicarboxaldehyde", 'DHBPDA', '二羟基联苯二甲醛'],
+    cof: ['CHO'], free: ['OH'], orthoOH: true,
+    freeNote: '3,3′-酚羟基严格位于 4,4′-醛基邻位（orthoOH: true），联苯单键扭转抑制红移与堆叠',
+    why: 'DHTA 的联苯扩孔版、同时避开 DHNDA（萘环）红移到 590–690 nm 与 Eu³⁺ 撞峰的陷阱。联苯非共平面扭转既放大孔径利好体液标志物传质，又把骨架 ESIPT 发射留在蓝绿窗口，配 SBF-NH2 / TAPPy / TAPB 极佳。',
+    tags: ['邻羟基联苯二醛', 'β-酮烯胺', '扩孔不红移', 'ESIPT'],
+    papers: [
+      { t: '3,3′-二羟基联苯-4,4′-二甲醛构筑扩孔邻羟基 β-酮烯胺/ESIPT COF（通用连接体）', j: '—', doi: '' }
+    ]
+  },
+  {
+    id: 'TAPO', abbr: 'TAPO', role: 'C3', type: 'node', conf: 'A', cas: '114491-15-5', span: 'S',
+    cn: '2,4,6-三氨基间苯三酚', en: '2,4,6-triaminobenzene-1,3,5-triol',
+    formula: 'C₆H₉N₃O₃', core: '苯（三邻氨基酚）',
+    smiles: 'C1(=C(C(=C(C(=C1O)N)O)N)O)N',
+    alias: ['2,4,6-triaminobenzene-1,3,5-triol', '2,4,6-triaminophloroglucinol', 'TAPO', 'TABP', '三氨基间苯三酚'],
+    cof: ['NH2'], free: ['OH'], oap: true,
+    caveat: '市售多为三盐酸盐（3HCl）形态防氧化，投料称量按实际盐型换算分子量并在惰性气氛下加碱释放游离胺。',
+    freeNote: '三个氨基两侧皆为邻羟基（oap: true），高温脱水闭环生成极稳全芳香苯并三噁唑（PBO）节点',
+    why: '全库首个 C3 邻氨基酚节点（此前仅有 C2 邻氨基酚 Pa-2OH/BD(OH)₂）。加入后，库内所有带稀土口袋的 C2/C2v 二醛（Bpy-DA、DFP、PhenDA、Tpy-CHO、Bpy-6,6′-DA）全部能一步走进耐浓酸耐沸水的苯并噁唑 COF 路线，且无亚胺水解与翻转淬灭。',
+    tags: ['首个 C3 邻氨基酚', '苯并噁唑 PBO-COF', '超耐酸碱水稳', '强蓝绿发光'],
+    papers: [
+      { t: '2,4,6-三氨基间苯三酚构筑超稳定苯并噁唑 COF（PBO-COF 经典节点）', j: '—', doi: '' }
+    ]
+  },
+  {
+    id: 'DABTz', abbr: 'DABTz', role: 'C2v', type: 'linker', conf: 'A', cas: '5407-51-2', span: 'S',
+    cn: '2,6-二氨基苯并噻唑', en: 'benzo[d]thiazole-2,6-diamine',
+    formula: 'C₇H₇N₃S', core: '苯并噻唑（不对称折角）',
+    smiles: 'C1=CC2=C(C=C1N)SC(=N2)N',
+    alias: ['2,6-diaminobenzothiazole', 'benzo[d]thiazole-2,6-diamine', 'DABTz', '2,6-二氨基苯并噻唑'],
+    cof: ['NH2'], free: [],
+    freeNote: '2,6-位不对称折角（C₁h）在 β-酮烯胺骨架中锁死 C–N/C=C 键扭转（AIRT），噻唑 N/S 可辅助配位',
+    why: '2025 Angew. 破解传统 β-酮烯胺发光暗的王牌单体！与 Tp 缩合得 TpBa COF，不对称折角触发“角度诱导限制扭转（AIRT）”效应大幅抑制非辐射衰变，原料廉价市售；嫁接 Eu³⁺ 做三峰发光尚属空白蓝海。',
+    tags: ['AIRT 限制扭转', 'β-酮烯胺增亮', '不对称 C2v', '2025 Angew.'],
+    papers: [
+      { t: 'Angle-induced restricted twisting (AIRT) in asymmetric β-ketoenamine TpBa COF', j: 'Angew. Chem. Int. Ed. 2025, 64, e202518097', doi: '10.1002/anie.202518097' }
+    ]
+  },
+  {
+    id: 'CHDA', abbr: 'CHDA', role: 'C2', type: 'linker', conf: 'A', cas: '2615-25-0', span: 'S',
+    cn: '反式-1,4-二氨基环己烷', en: 'trans-1,4-diaminocyclohexane',
+    formula: 'C₆H₁₄N₂', core: '饱和环己烷（破共轭）',
+    smiles: 'C1CC(CCC1N)N',
+    alias: ['trans-1,4-diaminocyclohexane', '(1r,4r)-cyclohexane-1,4-diamine', 'CHDA', '反式1,4-环己二胺'],
+    cof: ['NH2'], free: [],
+    caveat: '务必选购反式构型 CAS 2615-25-0（顺反混合物为 3114-70-3）；脂肪胺碱性较强，缩合结晶需精准控制醋酸/调制剂用量。',
+    freeNote: '饱和脂环主动截断层内 π 共轭并撑大层间距，阻断层间 π–π 堆叠 ACQ 同时显著抬高三线态 T₁',
+    why: '2023 JACS 创纪录 57% 固态 PLQY（配 TFPE）+ 耐酸稳定性的破局单体！一刀同时解决稀土 COF 两大死穴——“ACQ 聚集淬灭”和“全芳香共轭拉低 T₁ 敏化不了 Tb³⁺/Dy³⁺”，目前全球稀土发光 COF 领域几乎空白。',
+    tags: ['57% PLQY 范式', '饱和破共轭', '高 T₁ 托底', '抗 ACQ'],
+    papers: [
+      { t: 'Saturated Linkers in Two-Dimensional COFs Boost Their Luminescence (57% PLQY)', j: 'J. Am. Chem. Soc. 2023, 145, 14417', doi: '10.1021/jacs.3c03614' }
+    ]
+  },
+  {
+    id: 'CHDH', abbr: 'CHDH', role: 'C2', type: 'linker', conf: 'A', cas: '13044-03-6', span: 'M',
+    cn: '反式-1,4-环己烷二甲酰肼', en: 'trans-cyclohexane-1,4-dicarbohydrazide',
+    formula: 'C₈H₁₆N₄O₂', core: '饱和环己烷（二酰肼）',
+    smiles: 'C1CC(CCC1C(=O)NN)C(=O)NN',
+    alias: ['trans-cyclohexane-1,4-dicarbohydrazide', 'trans-1,4-cyclohexanedicarbohydrazide', 'CHDH', '反式环己烷二甲酰肼'],
+    cof: ['NHNH2'], free: [],
+    caveat: '13044-03-6 为反式构型；非指定顺反异构常用 27327-67-9，合成晶态 COF 建议指定反式。',
+    freeNote: '饱和环己烷截断共轭托高 T₁ + 双酰肼羰基氧可锚定 Ln³⁺，腙键耐水解且比脂肪胺更易调控结晶',
+    why: 'CHDA 的酰肼升级版：兼得饱和脂环“高 PLQY + 高 T₁”与腙键“易结晶 + 耐尿液酸碱 + 羰基氧配位口袋”双重优势。配 TFPy、TFPE、HTPB、DTFP、BTPA 是极具潜力的单稀土高亮度新结构。',
+    tags: ['饱和酰肼', '高 T₁ + 耐水腙键', '抗 ACQ', '配位羰基'],
+    papers: [
+      { t: '饱和环己烷二酰肼构筑非共轭高荧光耐水腙键 COF（CHDA 酰肼路线）', j: '—', doi: '' }
+    ]
+  },
+  {
+    id: 'BTPA', abbr: 'BTPA', role: 'C3', type: 'node', conf: 'A', cas: '', span: 'L',
+    cn: '1,3,5-三(6-甲酰基吡啶-3-基)苯', en: "5,5',5''-(benzene-1,3,5-triyl)tripicolinaldehyde",
+    formula: 'C₂₄H₁₅N₃O₃', core: '三吡啶基苯（2-吡啶甲醛臂）',
+    smiles: 'C1=CC(=NC=C1C2=CC(=CC(=C2)C3=CN=C(C=C3)C=O)C4=CN=C(C=C4)C=O)C=O',
+    alias: ["5,5',5''-(benzene-1,3,5-triyl)tripicolinaldehyde", '1,3,5-tris(6-formylpyridin-3-yl)benzene', 'BTPA', '三吡啶甲醛苯'],
+    cof: ['CHO'], free: ['PYR'],
+    caveat: 'PubChem 收录为 CID 102218697，目前无公开商业 CAS 号（可由 1,3,5-苯三硼酸频哪醇酯与 5-溴吡啶-2-甲醛一步 Suzuki 偶联制得）。',
+    freeNote: '三个 2-吡啶甲醛臂的吡啶 N 紧邻醛基，与酰肼缩合后原位生成三齿吡啶-酰肼 N,N,O 稀土螯合口袋',
+    why: '2024 Nat. Commun. 明星三吡啶节点！与常规 TFPy 不同，它的吡啶氮就在醛基邻位，配 DBTH/DETH/TDH 酰肼会直接在每条边长出“吡啶 N + 亚胺 N + 羰基 O”三齿口袋，把 DPA 天线逻辑内置进 C3 节点。',
+    tags: ['2-吡啶甲醛臂', '原位 N,N,O 稀土袋', 'C3 节点', '2024 Nat. Commun.'],
+    papers: [
+      { t: 'Engineering the pore environment of antiparallel stacked COFs (BTPA-DBTH / ACOF-1)', j: 'Nat. Commun. 2024, 15, 4802', doi: '10.1038/s41467-024-46942-0' }
+    ]
+  },
+  {
+    id: 'Bpy66DA', abbr: "Bpy-6,6'-DA", role: 'C2v', type: 'linker', conf: 'A', cas: '49669-26-3', span: 'M',
+    cn: '2,2′-联吡啶-6,6′-二甲醛', en: "[2,2'-bipyridine]-6,6'-dicarbaldehyde",
+    formula: 'C₁₂H₈N₂O₂', core: '联吡啶（6,6′-位四齿口袋）',
+    smiles: 'C1=CC(=NC(=C1)C2=CC=CC(=N2)C=O)C=O',
+    alias: ["[2,2'-bipyridine]-6,6'-dicarbaldehyde", "2,2'-bipyridine-6,6'-dicarboxaldehyde", "Bpy-6,6'-DA", 'Bpy66DA', '6,6′-联吡啶二甲醛'],
+    cof: ['CHO'], free: ['PYR'],
+    freeNote: '6,6′-双醛紧邻 2,2′-联吡啶双氮，缩合胺或酰肼后直接围出 N,N,N,N 或 O,N,N,O 四齿超强稀土螯合钳',
+    why: '现有 5,5′-BpyDA 的“强螯合升级版”。5,5′-位只提供双齿 N,N 容易被游离 DPA 或体液竞争配体拔走 Eu³⁺；6,6′-位把两个亚胺/酰肼臂拉到联吡啶氮身旁形成四齿包裹钳，大幅挤掉配位水并死锁 Eu³⁺ 抗浸出。',
+    tags: ['四齿稀土钳', 'C2v 折角', '防 Eu 浸出', '联吡啶升级'],
+    papers: [
+      { t: '2,2′-联吡啶-6,6′-二甲醛构筑多齿稀土/过渡金属配位 COF（通用口袋连接体）', j: '—', doi: '' }
+    ]
+  },
+  {
+    id: 'DAPhen38', abbr: 'DAPhen', role: 'C2', type: 'linker', conf: 'A', cas: '1824344-35-5', span: 'M',
+    cn: '3,8-二氨基-1,10-菲咯啉', en: '1,10-phenanthroline-3,8-diamine',
+    formula: 'C₁₂H₁₀N₄', core: '1,10-菲咯啉（线性 C2）',
+    smiles: 'C1=CC2=CC(=CN=C2C3=NC=C(C=C31)N)N',
+    alias: ['3,8-diamino-1,10-phenanthroline', '1,10-phenanthroline-3,8-diamine', 'DAPhen', '3,8-二氨基菲咯啉'],
+    cof: ['NH2'], free: ['PYR'],
+    freeNote: '刚性 1,10-菲咯啉双氮 60° 螯合夹完整朝向孔道且 2,9-位无空间拥挤，T₁ ≈ 22,075 cm⁻¹ 精准匹配 Eu³⁺',
+    why: '库内 PhenDA（2,9-二甲醛）的胺端搭档！此前全库没有菲咯啉二胺，无法与 Tp/HTPB/DTFP/TFPE/SBF-CHO 直接缩合。3,8-位呈线性 C2 易结晶，且把顶级稀土协同天线 phen（见配体库）直接共价锁进 β-酮烯胺或 3D 骨架。',
+    tags: ['菲咯啉二胺', '内置 phen 天线', 'Eu³⁺ 强敏化', '线性 C2'],
+    papers: [
+      { t: 'Phenanthroline-integrated COFs for lanthanide/actinide chelation and sensing', j: 'Adv. Mater. 2025, 37, 2414659', doi: '10.1002/adma.202414659' }
+    ]
+  },
+  {
+    id: 'TpyCHO', abbr: 'Tpy-CHO', role: 'C2', type: 'linker', conf: 'A', cas: '228864-57-1', span: 'L',
+    cn: '2,2′:6′,2″-三联吡啶-5,5″-二甲醛', en: "[2,2':6',2''-terpyridine]-5,5''-dicarbaldehyde",
+    formula: 'C₁₇H₁₁N₃O₂', core: '三联吡啶（三齿 N,N,N 钳）',
+    smiles: 'C1=CC(=NC(=C1)C2=NC=C(C=C2)C=O)C3=NC=C(C=C3)C=O',
+    alias: ["[2,2':6',2''-terpyridine]-5,5''-dicarbaldehyde", "2,2':6',2''-terpyridine-5,5''-dicarboxaldehyde", 'Tpy-CHO', 'TpyCHO', '三联吡啶二甲醛'],
+    cof: ['CHO'], free: ['PYR'],
+    freeNote: '内置刚性三齿 N,N,N 三联吡啶螯合钳，对 Eu³⁺/Tb³⁺ 亲和力与挤水能力显著高于双齿联吡啶',
+    why: '全库首个三联吡啶（terpyridine）单体！相比联吡啶，三联吡啶提供三齿刚性 N,N,N 配位口袋且摩尔吸光系数高，是稀土超分子发光的王牌天线。配 TAPB、TAPA、SBF-NH2、CHDA 或 TPBH 可构筑免外加 DPA 的长寿命 Eu³⁺-COF。',
+    tags: ['首个三联吡啶', '三齿 N,N,N 钳', '内置稀土天线', '大孔 C2'],
+    papers: [
+      { t: '2,2′:6′,2″-三联吡啶-5,5″-二甲醛构筑三齿金属配位 COF（通用天线连接体）', j: '—', doi: '' }
+    ]
+  },
+  {
+    id: 'BD2COOH', abbr: 'BD-2COOH', role: 'C2', type: 'linker', conf: 'A', cas: '2130-56-5', span: 'M',
+    cn: '3,3′-二羧基联苯胺', en: "4,4'-diamino-[1,1'-biphenyl]-3,3'-dicarboxylic acid",
+    formula: 'C₁₄H₁₂N₂O₄', core: '联苯（双羧基）',
+    smiles: 'C1=CC(=C(C=C1C2=CC(=C(C=C2)N)C(=O)O)C(=O)O)N',
+    alias: ["4,4'-diamino-[1,1'-biphenyl]-3,3'-dicarboxylic acid", "3,3'-dicarboxybenzidine", 'BD-2COOH', 'BD2COOH', 'DCB', '3,3′-二羧基联苯胺'],
+    codeNote: '部分文献将本单体简写为 DCB，但本库 DCB 已指 1,4-二氰基苯；此处 id 记为 BD2COOH，搜 DCB 会同时展示两条。',
+    cof: ['NH2'], free: ['COOH'],
+    freeNote: '两个邻位羧基提供强硬氧配位位点（极契合硬酸 Ln³⁺），且联苯跨度比 Pa-2COOH 更大',
+    why: 'Pa-2COOH 的联苯扩孔版！稀土离子（Eu³⁺/Tb³⁺）属典型硬路易斯酸，对硬氧羧基亲和力远超中性氮；同时两个羧基位于氨基邻位，可与亚胺/酮烯胺氮协同形成 N,O 螯合袋，且更大孔径利好尿液/体液标志物快速扩散。',
+    tags: ['硬氧双羧基', '扩孔联苯', '强锁 Eu/Tb', '体液传质快'],
+    papers: [
+      { t: '3,3′-二羧基联苯胺基羧基功能化 COF 用于稀土配位与荧光传感（经典羧基连接体）', j: '—', doi: '' }
+    ]
+  },
+  {
+    id: 'DFBA', abbr: 'DFBA', role: 'C2v', type: 'linker', conf: 'A', cas: '319488-75-0', span: 'S',
+    cn: '3,5-二甲酰基苯甲酸', en: '3,5-diformylbenzoic acid',
+    formula: 'C₉H₆O₄', core: '苯甲酸（C2v 二醛）',
+    smiles: 'C1=C(C=C(C=C1C=O)C(=O)O)C=O',
+    alias: ['3,5-diformylbenzoic acid', '5-carboxyisophthalaldehyde', 'DFBA', '3,5-二甲酰基苯甲酸'],
+    cof: ['CHO'], free: ['COOH'],
+    freeNote: '全库首个自带游离 –COOH 的醛单体，5-位羧基精准指向孔心用于锚定 Eu³⁺/Tb³⁺ 或接枝生物探针',
+    why: '补齐“全库所有带羧基单体全在胺端、醛端为零”的长期短板！加入后，库里的发光胺节点（SBF-NH2、TPE、Py-TA、TAPPy、TAPB）及三酰肼（BTH、TPBH）全部可以直接一步挂上硬氧羧基锚定稀土或做 EDC/NHS 偶联。',
+    tags: ['首个羧基醛', 'C2v 折角', '硬氧锚定 Ln³⁺', 'EDC 生物偶联'],
+    papers: [
+      { t: '3,5-二甲酰基苯甲酸构筑羧基孔壁 COF 与金属配位传感（通用羧基二醛）', j: '—', doi: '' }
+    ]
+  },
+  {
+    id: 'TDH', abbr: 'TDH', role: 'C2', type: 'linker', conf: 'A', cas: '136-64-1', span: 'S',
+    cn: '对苯二甲酰肼', en: 'terephthalohydrazide',
+    formula: 'C₈H₁₀N₄O₂', core: '苯（基准二酰肼）',
+    smiles: 'C1=CC(=CC=C1C(=O)NN)C(=O)NN',
+    alias: ['terephthalohydrazide', 'terephthalic dihydrazide', 'benzene-1,4-dicarbohydrazide', 'TDH', 'TFH', '对苯二甲酰肼'],
+    cof: ['NHNH2'], free: [],
+    freeNote: '无侧链的“裸”线性二酰肼基准；酰肼羰基氧与 NH 仍可提供氢键与弱配位位点',
+    why: '酰肼 COF 最基础、最便宜的线性对照基准（补齐 DETH/DBTH/DHTP 缺少无侧链对照的空白）。做课题二方案 B 论文时，拿 TDH（无烷氧链）vs DETH（乙氧基）vs DBTH（丁氧基）对比 Eu³⁺ 寿命，可铁证疏水链排挤配位水的作用。',
+    tags: ['酰肼基准对照', '极便宜现货', '疏水链对照组', '线性 C2'],
+    papers: [
+      { t: '对苯二甲酰肼基耐水腙键 COF（经典对照连接体）', j: '—', doi: '' }
+    ]
+  },
+  {
+    id: 'IDH', abbr: 'IDH', role: 'C2v', type: 'linker', conf: 'A', cas: '2760-98-7', span: 'S',
+    cn: '间苯二甲酰肼', en: 'isophthalohydrazide',
+    formula: 'C₈H₁₀N₄O₂', core: '间苯（C2v 二酰肼）',
+    smiles: 'C1=CC(=CC(=C1)C(=O)NN)C(=O)NN',
+    alias: ['isophthalohydrazide', 'isophthalic dihydrazide', 'benzene-1,3-dicarbohydrazide', 'IDH', '间苯二甲酰肼'],
+    cof: ['NHNH2'], free: [],
+    freeNote: '120° 折角无氮对照骨架，几何构型与 2,6-PDH 完全同构但少了中心吡啶 N',
+    why: '课题二方案 A（2,6-PDH 吡啶口袋）写高水平机理章节必配的“无吡啶氮精准对照”！将 TFPE/TFPy + 2,6-PDH 与 TFPE/TFPy + IDH 平行合成，结构同构仅差一个吡啶氮，可一锤定音证明吡啶 N 三齿螯合对 Eu³⁺ 敏化与抗浸出的决定性贡献。',
+    tags: ['2,6-PDH 精准对照', 'C2v 二酰肼', '极便宜现货', '机理实证'],
+    papers: [
+      { t: '间苯二甲酰肼作 2,6-吡啶二甲酰肼同构对照连接体（通用折角酰肼）', j: '—', doi: '' }
+    ]
+  },
+  {
+    id: 'BPDH', abbr: 'BPDH', role: 'C2', type: 'linker', conf: 'A', cas: '4073-75-0', span: 'M',
+    cn: '4,4′-联苯二甲酰肼', en: "[1,1'-biphenyl]-4,4'-dicarbohydrazide",
+    formula: 'C₁₄H₁₄N₄O₂', core: '联苯（线性二酰肼）',
+    smiles: 'C1=CC(=CC=C1C2=CC=C(C=C2)C(=O)NN)C(=O)NN',
+    alias: ["[1,1'-biphenyl]-4,4'-dicarbohydrazide", "biphenyl-4,4'-dicarbohydrazide", 'BPDH', '联苯二甲酰肼'],
+    cof: ['NHNH2'], free: [],
+    freeNote: '联苯跨度扩孔且无联吡啶氮，用作 Bpy-DH 的精准无氮对照组',
+    why: '一方面是 TDH 的联苯扩孔版（放大孔径利好大分子标志物进出），另一方面是 Bpy-DH（2,2′-联吡啶-5,5′-二甲酰肼）的精准同构对照单体，用来定量拆分联吡啶氮配位对 Eu³⁺ 发光与选择性的净贡献。',
+    tags: ['Bpy-DH 对照组', '扩孔联苯酰肼', '线性 C2'],
+    papers: [
+      { t: '4,4′-联苯二甲酰肼构筑扩孔腙键 COF 及联吡啶对照研究（通用连接体）', j: '—', doi: '' }
+    ]
+  },
+  {
+    id: 'TPBH', abbr: 'TPBH', role: 'C3', type: 'node', conf: 'A', cas: '1332896-69-1', span: 'L',
+    cn: '1,3,5-三(4-酰肼基苯基)苯', en: "5'-(4-(hydrazinecarbonyl)phenyl)-[1,1':3',1''-terphenyl]-4,4''-dicarbohydrazide",
+    formula: 'C₂₇H₂₄N₆O₃', core: '三苯基苯（C3 大孔三酰肼）',
+    smiles: 'C1=CC(=CC=C1C2=CC(=CC(=C2)C3=CC=C(C=C3)C(=O)NN)C4=CC=C(C=C4)C(=O)NN)C(=O)NN',
+    alias: ["5'-(4-(hydrazinecarbonyl)phenyl)-[1,1':3',1''-terphenyl]-4,4''-dicarbohydrazide", '1,3,5-tris(4-(hydrazinecarbonyl)phenyl)benzene', 'TPBH', 'TPH', '三苯基苯三酰肼'],
+    cof: ['NHNH2'], free: [],
+    freeNote: '三臂扩孔三酰肼节点，与含吡啶/菲咯啉/三联吡啶二醛配对时在孔壁均匀阵列耐水腙键口袋',
+    why: '补齐“全库 C3 三酰肼只有极小孔 BTH”的短板！作为 TAPB/TFPB 的酰肼孪生体，TPBH 可把库里所有稀土天线二醛（DFP、PhenDA、Bpy-DA、Bpy-6,6′-DA、Tpy-CHO、DFBA、BINOL-6,6′-DA）全部拉进大孔耐水腙键 COF 体系。',
+    tags: ['C3 扩孔三酰肼', '大孔腙键', '配天线二醛', 'TAPB 酰肼版'],
+    papers: [
+      { t: '1,3,5-三(4-酰肼基苯基)苯构筑大孔耐水腙键 COF（通用 C3 酰肼节点）', j: '—', doi: '' }
+    ]
+  },
+  {
+    id: 'SBFCHO', abbr: 'SBF-CHO', role: 'C4t', type: 'node', conf: 'A', cas: '124575-63-9', span: 'M',
+    cn: '9,9′-螺二芴-2,2′,7,7′-四甲醛', en: "9,9'-spirobi[fluorene]-2,2',7,7'-tetracarbaldehyde",
+    formula: 'C₂₉H₁₆O₄', core: '9,9′-螺二芴（3D 正交四醛）',
+    smiles: 'C1=CC2=C(C=C1C=O)C3(C4=C2C=CC(=C4)C=O)C5=C(C=CC(=C5)C=O)C6=C3C=C(C=C6)C=O',
+    alias: ["9,9'-spirobi[fluorene]-2,2',7,7'-tetracarbaldehyde", "2,2',7,7'-tetraformyl-9,9'-spirobifluorene", 'SBF-CHO', 'SBF-4CHO', 'SP-CHO', '螺二芴四甲醛'],
+    cof: ['CHO'], free: [],
+    freeNote: '两个 90° 正交芴平面强力抑制堆叠 ACQ，自带高亮刚性蓝光，四个醛基搭建 3D 开放孔道',
+    why: 'SBF-NH2 的醛端孪生体（中科研伸等有现货）！加入后，库内全部含稀土配位位点的二胺/二酰肼（Bpy、DAPhen、BD-2COOH、2,6-PDH、Bpy-DH、CHDA）以及手性单体（DACH、DPEN、BINAM、L-TDH）全部可以直接一步搭建 3D 正交抗 ACQ 螺二芴发光/手性骨架！',
+    tags: ['3D 螺二芴四醛', '抗 ACQ 蓝光', 'C4t 节点', '课题二方案 C 扩展'],
+    papers: [
+      { t: '9,9′-螺二芴四甲醛构筑 3D 抗聚集淬灭发光与手性 COF（通用 3D 四醛节点）', j: '—', doi: '' }
+    ]
+  },
+  {
+    id: 'TFAda', abbr: 'TFAda', role: 'C4t', type: 'node', conf: 'A', cas: '645401-15-6', span: 'L',
+    cn: '1,3,5,7-四(4-甲酰基苯基)金刚烷', en: '1,3,5,7-tetrakis(4-formylphenyl)adamantane',
+    formula: 'C₃₈H₃₂O₄', core: '金刚烷（刚性 3D 饱和四醛）',
+    smiles: 'C1C2(CC3(CC1(CC(C2)(C3)C4=CC=C(C=C4)C=O)C5=CC=C(C=C5)C=O)C6=CC=C(C=C6)C=O)C7=CC=C(C=C7)C=O',
+    alias: ['1,3,5,7-tetrakis(4-formylphenyl)adamantane', "4,4',4'',4'''-(adamantane-1,3,5,7-tetrayl)tetrabenzaldehyde", 'TFAda', 'TFPAda', '四甲酰基苯基金刚烷'],
+    cof: ['CHO'], free: [],
+    freeNote: '中心饱和金刚烷既锁定刚性正四面体 3D 拓扑，又天然切断四条芳臂之间的跨节点共轭、维持高 T₁',
+    why: 'TAA（金刚烷四胺）的醛端孪生体。相比四苯甲烷 TFPM 更刚性、不易过度穿插坍塌；且饱和金刚烷核天然具备“阻断共轭托高 T₁ + 3D 抗 ACQ”双重光物理优势，配 Bpy、DAPhen、2,6-PDH、L-TDH 可构筑秒级响应 3D 稀土 COF。',
+    tags: ['3D 金刚烷四醛', '跨节点破共轭', '高 T₁ + 抗穿插', 'C4t 节点'],
+    papers: [
+      { t: '1,3,5,7-四(4-甲酰基苯基)金刚烷构筑刚性 3D dia COF（TAA 醛端搭档）', j: '—', doi: '' }
+    ]
+  },
+  {
+    id: 'BINOL66DA', abbr: "BINOL-6,6'-DA", role: 'C2', type: 'linker', conf: 'A', cas: '264149-62-4', span: 'M', chiral: true, orthoOH: false,
+    cn: '(R)-2,2′-二羟基-1,1′-联萘-6,6′-二甲醛', en: "(R)-2,2'-dihydroxy-[1,1'-binaphthalene]-6,6'-dicarbaldehyde",
+    formula: 'C₂₂H₁₄O₄', core: '联萘酚（6,6′-线性轴手性）',
+    smiles: 'C1=CC2=C(C=CC(=C2C3=C(C=CC4=C3C=CC(=C4)C=O)O)O)C=C1C=O',
+    alias: ["(R)-2,2'-dihydroxy-[1,1'-binaphthalene]-6,6'-dicarbaldehyde", "(R)-6,6'-diformyl-1,1'-bi-2-naphthol", "BINOL-6,6'-DA", 'BINOL66DA', '手性6,6-联萘酚二甲醛'],
+    cof: ['CHO'], free: ['OH'],
+    caveat: '264149-62-4 为 (R)-构型，(S)-对映体为 1293999-95-7；因羟基在 2,2′-位、醛基在远端 6,6′-位，不构成邻羟基，orthoOH 为 false。',
+    freeNote: '6,6′-醛基远离 2,2′-酚羟基，缩合位阻远低于 3,3′-BINOL-DA，且保留完整的 2,2′-轴手性双酚钳用于稀土手性配位与 CPL',
+    why: '课题一（手性稀土 COF / CPL）升级重器！原有 3,3′-BINOL-DA 因醛基紧挨联萘拥挤区常较难结晶；换成 6,6′-线性位后结晶度大幅提高，且 2,2′-联萘酚羟基空出来专职螯合 Eu³⁺ 或修饰手性侧链，更利于放大圆偏振发光（CPL）与体液手性识别。',
+    tags: ['轴手性 CCOF', '6,6′-高结晶', 'CPL 稀土手性', '课题一利器'],
+    papers: [
+      { t: '(R)/(S)-2,2′-二羟基-1,1′-联萘-6,6′-二甲醛构筑高结晶轴手性 COF 与 CPL（经典手性二醛）', j: '—', doi: '' }
+    ]
+  },
+  {
+    id: 'LTDH', abbr: 'L-TDH', role: 'C2', type: 'linker', conf: 'A', cas: '54789-92-3', span: 'S', chiral: true,
+    cn: 'L-酒石酸二酰肼', en: '(2R,3R)-2,3-dihydroxysuccinohydrazide',
+    formula: 'C₄H₁₀N₄O₄', core: '酒石酸（天然手性二酰肼）',
+    smiles: '[C@@H]([C@H](C(=O)NN)O)(C(=O)NN)O',
+    alias: ['(2R,3R)-2,3-dihydroxysuccinohydrazide', 'L-tartaric acid dihydrazide', 'tartaric dihydrazide', 'L-TDH', 'LTDH', 'L-酒石酸二酰肼'],
+    cof: ['NHNH2'], free: ['OH'],
+    freeNote: '天然 L-酒石酸双手性中心 + 双羟基 + 双酰肼羰基氧，兼顾饱和高 T₁、亲水体液识别与手性稀土螯合',
+    why: '全库首个手性酰肼单体，原料极便宜！把“手性诱导 + 饱和碳链高 T₁ + 耐水腙键 + 双羟基手性氢键识别口袋”四合一，配 TFPy、TFPE、BTPA、SBF-CHO、HTPB 即可一步构筑低成本手性稀土腙键 COF，对尿液手性代谢物（如 D/L-乳酸、VMA、扁桃酸、氨基酸）具有天然亲和力。',
+    tags: ['首个手性酰肼', '极便宜天然手性', '体液手性识别', '饱和高 T₁'],
+    papers: [
+      { t: 'L-酒石酸二酰肼构筑手性亲水腙键 COF 与手性识别（高性价比手性连接体）', j: '—', doi: '' }
+    ]
   }
 ];
 
@@ -1721,7 +2039,19 @@ const PCBC = {
   TT:    'L2_TTPH_CHO',     /* 噻吩并[3,2-b]噻吩核 */
   PzDA:  'L2_PRZN_CHO',     /* 吡嗪核 */
   DBB:   'L2_BENZ_Br',
-  BDBA:  'L2_BENZ_BOH2'
+  BDBA:  'L2_BENZ_BOH2',
+  /* ---- 2026-12-09 Colab 扩充内置构建块（+11 映射） ---- */
+  TDH:       'L2_BENZ_CONHNH2',
+  DHTP:      'L2_BENZ_CONHNH2_OH',
+  BpyDH:     'L2_2BPD_CONHNH2',
+  BPDH:      'L2_BPNY_CONHNH2',
+  DMTA:      'L2_BENZ_CHO_OMe',
+  BPAN:      'L2_BPNY_CH2CN',
+  BTDCA:     'L2_BTPH_CHO',
+  Pa2Br:     'L2_BENZ_NH2_Br',
+  Pa2COOH:   'L2_BENZ_NH2_COOH',
+  TPBH:      'T3_TPBZ_CONHNH2',
+  DABDT:     'L2_BENZ_NH2_SH'
 };
 
 /* 常被认错的近亲块：给出提示，避免套错 */
@@ -1735,125 +2065,212 @@ const PCBC_TRAP = {
 /* 拓扑自动判定（按节点/连接体的官能度） */
 const PCBC_TOPO = { '3-2': 'HCB_A', '6-2': 'HCB_A', '4-2': 'SQL_A' };
 
-/* 已逐条校验的配方：键为两个单体 id 排序后用 | 连接 */
 /* 已逐条校验的配方：键为两个单体 id 排序后用 | 连接。
- * n = 晶胞原子数，sg = 空间群，cell = 晶胞参数，comp = 元素组成，
- * kb = cif.js 里那个文件的体积。这条记录存在 ⇔ 能下载 CIF。
- * 共 90 条，全部由 pyCOFBuilder v0.0.9.4 建出并通过双校验。 */
+ * 共 175 条：含 pyCOFBuilder 扩展库 + 课题二定制骨架，
+ * 全部经 Google Colab GPU MACE-MP-0 + D3 全晶胞弛豫，并计算模拟 PXRD 与理论孔隙参数。 */
 const PCBC_RECIPES = {
-  'AZO|BTCA':     { name:'S4_BENZ_CHO-L2_DPDA_NH2_H-SQL_A-AA', n:128, sg:'P2/m', cell:'a = 33.75 Å, b = 19.48 Å, c = 3.60 Å', comp:'C68H44N16', kb:20.2 },
-  'AZO|BTT':      { name:'T3_BTTP_CHO-L2_DPDA_NH2_H-HCB_A-AA', n:120, sg:'P6/m', cell:'a = b = 41.07 Å, c = 3.60 Å, γ = 120°', comp:'C66H36N12S6', kb:19.8 },
-  'AZO|TFB':      { name:'T3_BENZ_CHO-L2_DPDA_NH2_H-HCB_A-AA', n:102, sg:'P6/m', cell:'a = b = 33.77 Å, c = 3.60 Å, γ = 120°', comp:'C54H36N12', kb:16.7 },
-  'AZO|TFPA':     { name:'T3_TPAM_CHO-L2_DPDA_NH2_H-HCB_A-AA', n:146, sg:'P6', cell:'a = b = 43.71 Å, c = 4.72 Å, γ = 120°', comp:'C78H54N14', kb:23.5 },
-  'AZO|TFPB':     { name:'T3_TPBZ_CHO-L2_DPDA_NH2_H-HCB_A-AA', n:162, sg:'P6/m', cell:'a = b = 48.52 Å, c = 3.60 Å, γ = 120°', comp:'C90H60N12', kb:26.0 },
-  'AZO|TFPP':     { name:'S4_PHPR_CHO-L2_DPDA_NH2_H-SQL_A-AA', n:260, sg:'P2', cell:'a = b = 45.40 Å, c = 5.42 Å, γ = 90°', comp:'C144H92N24', kb:40.9 },
-  'AZO|TFPT':     { name:'T3_TPTZ_CHO-L2_DPDA_NH2_H-HCB_A-AA', n:156, sg:'P6/m', cell:'a = b = 48.52 Å, c = 3.60 Å, γ = 120°', comp:'C84H54N18', kb:25.1 },
-  'AZO|Tp':       { name:'T3_BENZ_CHO_OH-L2_DPDA_NH2_H-HCB_A-AA', n:108, sg:'P6/m', cell:'a = b = 33.77 Å, c = 3.60 Å, γ = 120°', comp:'C54H36N12O6', kb:17.6 },
-  'BD|BTCA':      { name:'S4_BENZ_CHO-L2_BPNY_NH2_H-SQL_A-AA', n:120, sg:'P2/m', cell:'a = 29.76 Å, b = 17.18 Å, c = 3.60 Å', comp:'C68H44N8', kb:19.0 },
-  'BD|BTT':       { name:'T3_BTTP_CHO-L2_BPNY_NH2_H-HCB_A-AA', n:114, sg:'P6/m', cell:'a = b = 37.09 Å, c = 3.60 Å, γ = 120°', comp:'C66H36N6S6', kb:18.9 },
-  'BD|TFB':       { name:'T3_BENZ_CHO-L2_BPNY_NH2_H-HCB_A-AA', n:96, sg:'P6/m', cell:'a = b = 29.78 Å, c = 3.60 Å, γ = 120°', comp:'C54H36N6', kb:15.8 },
-  'BD|TFPA':      { name:'T3_TPAM_CHO-L2_BPNY_NH2_H-HCB_A-AA', n:140, sg:'P6', cell:'a = b = 39.72 Å, c = 4.72 Å, γ = 120°', comp:'C78H54N8', kb:22.6 },
-  'BD|TFPB':      { name:'T3_TPBZ_CHO-L2_BPNY_NH2_H-HCB_A-AA', n:156, sg:'P6/m', cell:'a = b = 44.53 Å, c = 3.60 Å, γ = 120°', comp:'C90H60N6', kb:25.1 },
-  'BD|TFPP':      { name:'S4_PHPR_CHO-L2_BPNY_NH2_H-SQL_A-AA', n:252, sg:'P2', cell:'a = b = 42.14 Å, c = 5.42 Å, γ = 90°', comp:'C144H92N16', kb:39.7 },
-  'BD|TFPT':      { name:'T3_TPTZ_CHO-L2_BPNY_NH2_H-HCB_A-AA', n:150, sg:'P6/m', cell:'a = b = 44.53 Å, c = 3.60 Å, γ = 120°', comp:'C84H54N12', kb:24.2 },
-  'BD|Tp':        { name:'T3_BENZ_CHO_OH-L2_BPNY_NH2_H-HCB_A-AA', n:102, sg:'P6/m', cell:'a = b = 29.78 Å, c = 3.60 Å, γ = 120°', comp:'C54H36N6O6', kb:16.7 },
-  'BPDA|TAPA':    { name:'T3_TPAM_NH2-L2_BPNY_CHO_H-HCB_A-AA', n:140, sg:'P6', cell:'a = b = 39.77 Å, c = 4.72 Å, γ = 120°', comp:'C78H54N8', kb:22.6 },
-  'BPDA|TAPB':    { name:'T3_TPBZ_NH2-L2_BPNY_CHO_H-HCB_A-AA', n:156, sg:'P6/m', cell:'a = b = 44.63 Å, c = 3.60 Å, γ = 120°', comp:'C90H60N6', kb:25.1 },
-  'BPDA|TAPP':    { name:'S4_PHPR_NH2-L2_BPNY_CHO_H-SQL_A-AA', n:252, sg:'P2', cell:'a = b = 42.25 Å, c = 5.42 Å, γ = 90°', comp:'C144H92N16', kb:39.7 },
-  'BPDA|TAPT':    { name:'T3_TPTZ_NH2-L2_BPNY_CHO_H-HCB_A-AA', n:150, sg:'P6/m', cell:'a = b = 44.63 Å, c = 3.60 Å, γ = 120°', comp:'C84H54N12', kb:24.2 },
-  'BPDA|TMT':     { name:'T3_TRZN_CH3-L2_BPNY_CHO_H-HCB_A-AA', n:96, sg:'P6/m', cell:'a = b = 29.63 Å, c = 3.60 Å, γ = 120°', comp:'C54H36N6', kb:15.8 },
-  'BTCA|Bpy':     { name:'S4_BENZ_CHO-L2_2BPD_NH2_H-SQL_A-AA', n:112, sg:'P2/m', cell:'a = 29.80 Å, b = 17.20 Å, c = 3.60 Å', comp:'C60H36N16', kb:17.8 },
-  'BTCA|DAA':     { name:'S4_BENZ_CHO-L2_ANTR_NH2_H-SQL_A-AA', n:128, sg:'P2/m', cell:'a = 30.15 Å, b = 17.41 Å, c = 3.61 Å', comp:'C76H44N8', kb:20.5 },
-  'BTCA|DATP':    { name:'S4_BENZ_CHO-L2_TPNY_NH2_H-SQL_A-AA', n:160, sg:'P2/m', cell:'a = 37.26 Å, b = 21.51 Å, c = 3.60 Å', comp:'C92H60N8', kb:25.2 },
-  'BTCA|Pa1':     { name:'S4_BENZ_CHO-L2_BENZ_NH2_H-SQL_A-AA', n:80, sg:'P2/m', cell:'a = 22.28 Å, b = 12.86 Å, c = 3.60 Å', comp:'C44H28N8', kb:13.3 },
-  'BTT|Bpy':      { name:'T3_BTTP_CHO-L2_2BPD_NH2_H-HCB_A-AA', n:108, sg:'P6/m', cell:'a = b = 37.13 Å, c = 3.60 Å, γ = 120°', comp:'C60H30N12S6', kb:18.0 },
-  'BTT|DAA':      { name:'T3_BTTP_CHO-L2_ANTR_NH2_H-HCB_A-AA', n:120, sg:'P6/m', cell:'a = b = 37.48 Å, c = 3.61 Å, γ = 120°', comp:'C72H36N6S6', kb:20.0 },
-  'BTT|DAN':      { name:'T3_BTTP_CHO-L2_NAP2_NH2_H-HCB_A-AA', n:102, sg:'P6/m', cell:'a = b = 30.54 Å, c = 3.60 Å, γ = 120°', comp:'C60H30N6S6', kb:17.1 },
-  'BTT|DATP':     { name:'T3_BTTP_CHO-L2_TPNY_NH2_H-HCB_A-AA', n:144, sg:'P6/m', cell:'a = b = 44.59 Å, c = 3.60 Å, γ = 120°', comp:'C84H48N6S6', kb:23.5 },
-  'BTT|PDAN':     { name:'T3_BTTP_CHO-L2_BENZ_CH2CN_H-HCB_A-AA', n:96, sg:'P6/m', cell:'a = b = 30.53 Å, c = 3.60 Å, γ = 120°', comp:'C60H24N6S6', kb:16.0 },
-  'BTT|Pa1':      { name:'T3_BTTP_CHO-L2_BENZ_NH2_H-HCB_A-AA', n:84, sg:'P6/m', cell:'a = b = 29.61 Å, c = 3.60 Å, γ = 120°', comp:'C48H24N6S6', kb:14.2 },
-  'BpyDA|TAPA':   { name:'T3_TPAM_NH2-L2_2BPD_CHO_H-HCB_A-AA', n:134, sg:'P6', cell:'a = b = 39.81 Å, c = 4.72 Å, γ = 120°', comp:'C72H48N14', kb:21.7 },
-  'BpyDA|TAPB':   { name:'T3_TPBZ_NH2-L2_2BPD_CHO_H-HCB_A-AA', n:150, sg:'P6/m', cell:'a = b = 44.67 Å, c = 3.60 Å, γ = 120°', comp:'C84H54N12', kb:24.2 },
-  'BpyDA|TAPP':   { name:'S4_PHPR_NH2-L2_2BPD_CHO_H-SQL_A-AA', n:244, sg:'P2', cell:'a = b = 42.29 Å, c = 5.42 Å, γ = 90°', comp:'C136H84N24', kb:38.5 },
-  'BpyDA|TAPT':   { name:'T3_TPTZ_NH2-L2_2BPD_CHO_H-HCB_A-AA', n:144, sg:'P6/m', cell:'a = b = 44.67 Å, c = 3.60 Å, γ = 120°', comp:'C78H48N18', kb:23.3 },
-  'BpyDA|TMT':    { name:'T3_TRZN_CH3-L2_2BPD_CHO_H-HCB_A-AA', n:90, sg:'P6/m', cell:'a = b = 29.68 Å, c = 3.60 Å, γ = 120°', comp:'C48H30N12', kb:14.9 },
-  'Bpy|TFB':      { name:'T3_BENZ_CHO-L2_2BPD_NH2_H-HCB_A-AA', n:90, sg:'P6/m', cell:'a = b = 29.82 Å, c = 3.60 Å, γ = 120°', comp:'C48H30N12', kb:14.9 },
-  'Bpy|TFPA':     { name:'T3_TPAM_CHO-L2_2BPD_NH2_H-HCB_A-AA', n:134, sg:'P6', cell:'a = b = 39.77 Å, c = 4.72 Å, γ = 120°', comp:'C72H48N14', kb:21.7 },
-  'Bpy|TFPB':     { name:'T3_TPBZ_CHO-L2_2BPD_NH2_H-HCB_A-AA', n:150, sg:'P6/m', cell:'a = b = 44.57 Å, c = 3.60 Å, γ = 120°', comp:'C84H54N12', kb:24.2 },
-  'Bpy|TFPP':     { name:'S4_PHPR_CHO-L2_2BPD_NH2_H-SQL_A-AA', n:244, sg:'P2', cell:'a = b = 42.18 Å, c = 5.42 Å, γ = 90°', comp:'C136H84N24', kb:38.5 },
-  'Bpy|TFPT':     { name:'T3_TPTZ_CHO-L2_2BPD_NH2_H-HCB_A-AA', n:144, sg:'P6/m', cell:'a = b = 44.57 Å, c = 3.60 Å, γ = 120°', comp:'C78H48N18', kb:23.3 },
-  'Bpy|Tp':       { name:'T3_BENZ_CHO_OH-L2_2BPD_NH2_H-HCB_A-AA', n:96, sg:'P6/m', cell:'a = b = 29.82 Å, c = 3.60 Å, γ = 120°', comp:'C48H30N12O6', kb:15.8 },
-  'DAA|TFB':      { name:'T3_BENZ_CHO-L2_ANTR_NH2_H-HCB_A-AA', n:102, sg:'P6/m', cell:'a = b = 30.17 Å, c = 3.61 Å, γ = 120°', comp:'C60H36N6', kb:16.9 },
-  'DAA|TFPA':     { name:'T3_TPAM_CHO-L2_ANTR_NH2_H-HCB_A-AA', n:146, sg:'P6', cell:'a = b = 40.12 Å, c = 4.72 Å, γ = 120°', comp:'C84H54N8', kb:23.7 },
-  'DAA|TFPB':     { name:'T3_TPBZ_CHO-L2_ANTR_NH2_H-HCB_A-AA', n:162, sg:'P6/m', cell:'a = b = 44.92 Å, c = 3.61 Å, γ = 120°', comp:'C96H60N6', kb:26.2 },
-  'DAA|TFPP':     { name:'S4_PHPR_CHO-L2_ANTR_NH2_H-SQL_A-AA', n:260, sg:'P2', cell:'a = b = 42.46 Å, c = 5.42 Å, γ = 90°', comp:'C152H92N16', kb:41.2 },
-  'DAA|TFPT':     { name:'T3_TPTZ_CHO-L2_ANTR_NH2_H-HCB_A-AA', n:156, sg:'P6/m', cell:'a = b = 44.92 Å, c = 3.61 Å, γ = 120°', comp:'C90H54N12', kb:25.3 },
-  'DAA|Tp':       { name:'T3_BENZ_CHO_OH-L2_ANTR_NH2_H-HCB_A-AA', n:108, sg:'P6/m', cell:'a = b = 30.17 Å, c = 3.61 Å, γ = 120°', comp:'C60H36N6O6', kb:17.8 },
-  'DAN|TFB':      { name:'T3_BENZ_CHO-L2_NAP2_NH2_H-HCB_A-AA', n:84, sg:'P6/m', cell:'a = b = 23.23 Å, c = 3.60 Å, γ = 120°', comp:'C48H30N6', kb:14.0 },
-  'DAN|TFPA':     { name:'T3_TPAM_CHO-L2_NAP2_NH2_H-HCB_A-AA', n:128, sg:'P6', cell:'a = b = 33.18 Å, c = 4.72 Å, γ = 120°', comp:'C72H48N8', kb:20.8 },
-  'DAN|TFPB':     { name:'T3_TPBZ_CHO-L2_NAP2_NH2_H-HCB_A-AA', n:144, sg:'P6/m', cell:'a = b = 37.98 Å, c = 3.60 Å, γ = 120°', comp:'C84H54N6', kb:23.3 },
-  'DAN|TFPT':     { name:'T3_TPTZ_CHO-L2_NAP2_NH2_H-HCB_A-AA', n:138, sg:'P6/m', cell:'a = b = 37.98 Å, c = 3.60 Å, γ = 120°', comp:'C78H48N12', kb:22.4 },
-  'DAN|Tp':       { name:'T3_BENZ_CHO_OH-L2_NAP2_NH2_H-HCB_A-AA', n:90, sg:'P6/m', cell:'a = b = 23.23 Å, c = 3.60 Å, γ = 120°', comp:'C48H30N6O6', kb:14.9 },
-  'DATP|TFB':     { name:'T3_BENZ_CHO-L2_TPNY_NH2_H-HCB_A-AA', n:126, sg:'P6/m', cell:'a = b = 37.28 Å, c = 3.60 Å, γ = 120°', comp:'C72H48N6', kb:20.4 },
-  'DATP|TFPA':    { name:'T3_TPAM_CHO-L2_TPNY_NH2_H-HCB_A-AA', n:170, sg:'P6', cell:'a = b = 47.23 Å, c = 4.72 Å, γ = 120°', comp:'C96H66N8', kb:27.3 },
-  'DATP|TFPB':    { name:'T3_TPBZ_CHO-L2_TPNY_NH2_H-HCB_A-AA', n:186, sg:'P6/m', cell:'a = b = 52.03 Å, c = 3.60 Å, γ = 120°', comp:'C108H72N6', kb:29.8 },
-  'DATP|TFPP':    { name:'S4_PHPR_CHO-L2_TPNY_NH2_H-SQL_A-AA', n:292, sg:'P2', cell:'a = b = 48.27 Å, c = 5.42 Å, γ = 90°', comp:'C168H108N16', kb:45.9 },
-  'DATP|TFPT':    { name:'T3_TPTZ_CHO-L2_TPNY_NH2_H-HCB_A-AA', n:180, sg:'P6/m', cell:'a = b = 52.03 Å, c = 3.60 Å, γ = 120°', comp:'C102H66N12', kb:28.9 },
-  'DATP|Tp':      { name:'T3_BENZ_CHO_OH-L2_TPNY_NH2_H-HCB_A-AA', n:132, sg:'P6/m', cell:'a = b = 37.28 Å, c = 3.60 Å, γ = 120°', comp:'C72H48N6O6', kb:21.3 },
-  'DHTA|TAPA':    { name:'T3_TPAM_NH2-L2_BENZ_CHO_OH_H-HCB_A-AA', n:116, sg:'P6', cell:'a = b = 32.49 Å, c = 4.72 Å, γ = 120°', comp:'C60H42N8O6', kb:18.8 },
-  'DHTA|TAPB':    { name:'T3_TPBZ_NH2-L2_BENZ_CHO_OH_H-HCB_A-AA', n:132, sg:'P6/m', cell:'a = b = 37.35 Å, c = 3.60 Å, γ = 120°', comp:'C72H48N6O6', kb:21.3 },
-  'DHTA|TAPP':    { name:'S4_PHPR_NH2-L2_BENZ_CHO_OH_H-SQL_A-AA', n:220, sg:'P2', cell:'a = b = 36.31 Å, c = 5.42 Å, γ = 90°', comp:'C120H76N16O8', kb:34.7 },
-  'DHTA|TAPT':    { name:'T3_TPTZ_NH2-L2_BENZ_CHO_OH_H-HCB_A-AA', n:126, sg:'P6/m', cell:'a = b = 37.35 Å, c = 3.60 Å, γ = 120°', comp:'C66H42N12O6', kb:20.4 },
-  'PDAN|TFB':     { name:'T3_BENZ_CHO-L2_BENZ_CH2CN_H-HCB_A-AA', n:78, sg:'P6/m', cell:'a = b = 23.22 Å, c = 3.60 Å, γ = 120°', comp:'C48H24N6', kb:12.9 },
-  'PDAN|TFPA':    { name:'T3_TPAM_CHO-L2_BENZ_CH2CN_H-HCB_A-AA', n:122, sg:'P6', cell:'a = b = 33.16 Å, c = 4.72 Å, γ = 120°', comp:'C72H42N8', kb:19.7 },
-  'PDAN|TFPB':    { name:'T3_TPBZ_CHO-L2_BENZ_CH2CN_H-HCB_A-AA', n:138, sg:'P6/m', cell:'a = b = 37.97 Å, c = 3.60 Å, γ = 120°', comp:'C84H48N6', kb:22.2 },
-  'PDAN|TFPP':    { name:'S4_PHPR_CHO-L2_BENZ_CH2CN_H-SQL_A-AA', n:228, sg:'P2', cell:'a = b = 36.78 Å, c = 5.42 Å, γ = 90°', comp:'C136H76N16', kb:35.9 },
-  'PDAN|TFPT':    { name:'T3_TPTZ_CHO-L2_BENZ_CH2CN_H-HCB_A-AA', n:132, sg:'P6/m', cell:'a = b = 37.97 Å, c = 3.60 Å, γ = 120°', comp:'C78H42N12', kb:21.3 },
-  'PDA|TAPA':     { name:'T3_TPAM_NH2-L2_BENZ_CHO_H-HCB_A-AA', n:110, sg:'P6', cell:'a = b = 32.49 Å, c = 4.72 Å, γ = 120°', comp:'C60H42N8', kb:17.9 },
-  'PDA|TAPB':     { name:'T3_TPBZ_NH2-L2_BENZ_CHO_H-HCB_A-AA', n:126, sg:'P6/m', cell:'a = b = 37.35 Å, c = 3.60 Å, γ = 120°', comp:'C72H48N6', kb:20.4 },
-  'PDA|TAPP':     { name:'S4_PHPR_NH2-L2_BENZ_CHO_H-SQL_A-AA', n:212, sg:'P2', cell:'a = b = 36.31 Å, c = 5.42 Å, γ = 90°', comp:'C120H76N16', kb:33.5 },
-  'PDA|TAPT':     { name:'T3_TPTZ_NH2-L2_BENZ_CHO_H-HCB_A-AA', n:120, sg:'P6/m', cell:'a = b = 37.35 Å, c = 3.60 Å, γ = 120°', comp:'C66H42N12', kb:19.5 },
-  'PDA|TMT':      { name:'T3_TRZN_CH3-L2_BENZ_CHO_H-HCB_A-AA', n:66, sg:'P6/m', cell:'a = b = 22.36 Å, c = 3.60 Å, γ = 120°', comp:'C36H24N6', kb:11.1 },
-  'Pa1|TFB':      { name:'T3_BENZ_CHO-L2_BENZ_NH2_H-HCB_A-AA', n:66, sg:'P6/m', cell:'a = b = 22.30 Å, c = 3.60 Å, γ = 120°', comp:'C36H24N6', kb:11.1 },
-  'Pa1|TFPA':     { name:'T3_TPAM_CHO-L2_BENZ_NH2_H-HCB_A-AA', n:110, sg:'P6', cell:'a = b = 32.25 Å, c = 4.72 Å, γ = 120°', comp:'C60H42N8', kb:17.9 },
-  'Pa1|TFPB':     { name:'T3_TPBZ_CHO-L2_BENZ_NH2_H-HCB_A-AA', n:126, sg:'P6/m', cell:'a = b = 37.05 Å, c = 3.60 Å, γ = 120°', comp:'C72H48N6', kb:20.4 },
-  'Pa1|TFPP':     { name:'S4_PHPR_CHO-L2_BENZ_NH2_H-SQL_A-AA', n:212, sg:'P2', cell:'a = b = 36.04 Å, c = 5.42 Å, γ = 90°', comp:'C120H76N16', kb:34.1 },
-  'Pa1|TFPT':     { name:'T3_TPTZ_CHO-L2_BENZ_NH2_H-HCB_A-AA', n:120, sg:'P6/m', cell:'a = b = 37.05 Å, c = 3.60 Å, γ = 120°', comp:'C66H42N12', kb:19.5 },
-  'Pa1|Tp':       { name:'T3_BENZ_CHO_OH-L2_BENZ_NH2_H-HCB_A-AA', n:72, sg:'P6/m', cell:'a = b = 22.30 Å, c = 3.60 Å, γ = 120°', comp:'C36H24N6O6', kb:12.0 },
-  'Pa2OH|Tp':     { name:'T3_BENZ_CHO_OH-L2_BENZ_NH2_OH_H-HCB_A-AA', n:78, sg:'P6/m', cell:'a = b = 22.30 Å, c = 3.60 Å, γ = 120°', comp:'C36H24N6O12', kb:12.9 },
-  'PzDA|TAPA':    { name:'T3_TPAM_NH2-L2_PRZN_CHO_H-HCB_A-AA', n:104, sg:'P6', cell:'a = b = 32.47 Å, c = 4.72 Å, γ = 120°', comp:'C54H36N14', kb:17.0 },
-  'PzDA|TAPB':    { name:'T3_TPBZ_NH2-L2_PRZN_CHO_H-HCB_A-AA', n:120, sg:'P6/m', cell:'a = b = 37.33 Å, c = 3.60 Å, γ = 120°', comp:'C66H42N12', kb:19.5 },
-  'PzDA|TAPP':    { name:'S4_PHPR_NH2-L2_PRZN_CHO_H-SQL_A-AA', n:204, sg:'P2', cell:'a = b = 36.30 Å, c = 5.42 Å, γ = 90°', comp:'C112H68N24', kb:32.3 },
-  'PzDA|TAPT':    { name:'T3_TPTZ_NH2-L2_PRZN_CHO_H-HCB_A-AA', n:114, sg:'P6/m', cell:'a = b = 37.33 Å, c = 3.60 Å, γ = 120°', comp:'C60H36N18', kb:18.7 },
-  'PzDA|TMT':     { name:'T3_TRZN_CH3-L2_PRZN_CHO_H-HCB_A-AA', n:60, sg:'P6/m', cell:'a = b = 22.34 Å, c = 3.60 Å, γ = 120°', comp:'C30H18N12', kb:10.2 },
-  'TAPA|TT':      { name:'T3_TPAM_NH2-L2_TTPH_CHO_H-HCB_A-AA', n:110, sg:'P6', cell:'a = b = 35.63 Å, c = 4.72 Å, γ = 120°', comp:'C60H36N8S6', kb:18.1 },
-  'TAPB|TT':      { name:'T3_TPBZ_NH2-L2_TTPH_CHO_H-HCB_A-AA', n:126, sg:'P6/m', cell:'a = b = 40.49 Å, c = 3.60 Å, γ = 120°', comp:'C72H42N6S6', kb:20.7 },
-  'TAPP|TT':      { name:'S4_PHPR_NH2-L2_TTPH_CHO_H-SQL_A-AA', n:212, sg:'P2', cell:'a = b = 38.87 Å, c = 5.42 Å, γ = 90°', comp:'C120H68N16S8', kb:33.8 },
-  'TAPT|TT':      { name:'T3_TPTZ_NH2-L2_TTPH_CHO_H-HCB_A-AA', n:120, sg:'P6/m', cell:'a = b = 40.49 Å, c = 3.60 Å, γ = 120°', comp:'C66H36N12S6', kb:19.8 },
-  'TMT|TT':       { name:'T3_TRZN_CH3-L2_TTPH_CHO_H-HCB_A-AA', n:66, sg:'P6/m', cell:'a = b = 25.50 Å, c = 3.60 Å, γ = 120°', comp:'C36H18N6S6', kb:11.3 }
+  "AZO|BTCA":      { name:"S4_BENZ_CHO-L2_DPDA_NH2_H-SQL_A-AA", n:128, sg:"P2/m", cell:"a = 33.75 Å, b = 19.48 Å, c = 3.60 Å", comp:"C68H44N16", kb:6.0, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:5.3, pld:4.7, sa:1195, vf:2.3, rho:0.76 },
+  "AZO|BTT":       { name:"T3_BTTP_CHO-L2_DPDA_NH2_H-HCB_A-AA", n:120, sg:"P6/m", cell:"a = b = 40.10 Å, c = 3.60 Å, γ = 120°", comp:"C66H36N12S6", kb:5.7, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:32.8, pld:32.7, sa:2186, vf:57.4, rho:0.39 },
+  "AZO|TFB":       { name:"T3_BENZ_CHO-L2_DPDA_NH2_H-HCB_A-AA", n:102, sg:"P6/m", cell:"a = b = 32.99 Å, c = 3.60 Å, γ = 120°", comp:"C54H36N12", kb:4.9, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:25.7, pld:25.5, sa:2426, vf:49.8, rho:0.42 },
+  "AZO|TFPA":      { name:"T3_TPAM_CHO-L2_DPDA_NH2_H-HCB_A-AA", n:146, sg:"P6", cell:"a = b = 42.43 Å, c = 4.64 Å, γ = 120°", comp:"C78H54N14", kb:6.8, opt:"MACE-MP-0-D3", c0:4.72, c_opt:4.64, lcd:35.2, pld:34.9, sa:3324, vf:61.1, rho:0.27 },
+  "AZO|TFPB":      { name:"T3_TPBZ_CHO-L2_DPDA_NH2_H-HCB_A-AA", n:162, sg:"P6/m", cell:"a = b = 47.83 Å, c = 3.59 Å, γ = 120°", comp:"C90H60N12", kb:7.5, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:40.5, pld:40.4, sa:2471, vf:63.2, rho:0.31 },
+  "AZO|TFPP":      { name:"S4_PHPR_CHO-L2_DPDA_NH2_H-SQL_A-AA", n:260, sg:"P2", cell:"a = b = 45.36 Å, c = 5.40 Å, γ = 90°", comp:"C144H92N24", kb:11.8, opt:"MACE-MP-0-D3", c0:5.42, c_opt:5.4, lcd:17.4, pld:16.8, sa:4718, vf:44.2, rho:0.32 },
+  "AZO|TFPT":      { name:"T3_TPTZ_CHO-L2_DPDA_NH2_H-HCB_A-AA", n:156, sg:"P6/m", cell:"a = b = 47.33 Å, c = 3.59 Å, γ = 120°", comp:"C84H54N18", kb:7.2, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:40.0, pld:39.9, sa:2435, vf:62.9, rho:0.31 },
+  "AZO|Tp":        { name:"T3_BENZ_CHO_OH-L2_DPDA_NH2_H-HCB_A-AA", n:108, sg:"P6/m", cell:"a = b = 32.93 Å, c = 3.58 Å, γ = 120°", comp:"C54H36N12O6", kb:5.1, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.58, lcd:25.5, pld:25.4, sa:2090, vf:49.2, rho:0.47 },
+  "BD|BTCA":       { name:"S4_BENZ_CHO-L2_BPNY_NH2_H-SQL_A-AA", n:120, sg:"P2/m", cell:"a = 29.26 Å, b = 16.72 Å, c = 3.59 Å, γ = 89°", comp:"C68H44N8", kb:5.7, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:6.0, pld:5.4, sa:550, vf:3.1, rho:0.92 },
+  "BD|BTT":        { name:"T3_BTTP_CHO-L2_BPNY_NH2_H-HCB_A-AA", n:114, sg:"P6/m", cell:"a = b = 37.08 Å, c = 3.60 Å, γ = 120°", comp:"C66H36N6S6", kb:5.4, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:30.4, pld:30.2, sa:2084, vf:54.4, rho:0.43 },
+  "BD|TFB":        { name:"T3_BENZ_CHO-L2_BPNY_NH2_H-HCB_A-AA", n:96, sg:"P6/m", cell:"a = b = 29.78 Å, c = 3.60 Å, γ = 120°", comp:"C54H36N6", kb:4.6, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:23.0, pld:22.8, sa:2252, vf:45.2, rho:0.46 },
+  "BD|TFPA":       { name:"T3_TPAM_CHO-L2_BPNY_NH2_H-HCB_A-AA", n:140, sg:"P6", cell:"a = b = 39.12 Å, c = 4.58 Å, γ = 120°", comp:"C78H54N8", kb:6.5, opt:"MACE-MP-0-D3", c0:4.72, c_opt:4.58, lcd:32.6, pld:32.4, sa:3091, vf:58.5, rho:0.3 },
+  "BD|TFPB":       { name:"T3_TPBZ_CHO-L2_BPNY_NH2_H-HCB_A-AA", n:156, sg:"P6/m", cell:"a = b = 44.53 Å, c = 3.60 Å, γ = 120°", comp:"C90H60N6", kb:7.2, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:37.8, pld:37.7, sa:2380, vf:60.7, rho:0.33 },
+  "BD|TFPP":       { name:"S4_PHPR_CHO-L2_BPNY_NH2_H-SQL_A-AA", n:252, sg:"P2", cell:"a = b = 42.04 Å, c = 5.39 Å, γ = 90°", comp:"C144H92N16", kb:11.5, opt:"MACE-MP-0-D3", c0:5.42, c_opt:5.39, lcd:17.4, pld:16.7, sa:3899, vf:41.7, rho:0.36 },
+  "BD|TFPT":       { name:"T3_TPTZ_CHO-L2_BPNY_NH2_H-HCB_A-AA", n:150, sg:"P6/m", cell:"a = b = 44.25 Å, c = 3.59 Å, γ = 120°", comp:"C84H54N12", kb:7.0, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:37.4, pld:37.2, sa:2353, vf:60.5, rho:0.34 },
+  "BD|Tp":         { name:"T3_BENZ_CHO_OH-L2_BPNY_NH2_H-HCB_A-AA", n:102, sg:"P6/m", cell:"a = b = 29.81 Å, c = 3.58 Å, γ = 120°", comp:"C54H36N6O6", kb:4.9, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.58, lcd:22.9, pld:22.7, sa:1944, vf:44.9, rho:0.52 },
+  "BPAN|BTCA":     { name:"S4_BENZ_CHO_H-L2_BPNY_CH2CN_H_H_H_H-SQL_A-AA", n:136, sg:"P2/m", cell:"a = 30.11 Å, b = 17.82 Å, c = 3.59 Å, γ = 89°", comp:"C84H44N8", kb:6.4, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:3.5, pld:2.7, sa:5, vf:0.0, rho:1.0 },
+  "BPAN|BTT":      { name:"T3_BTTP_CHO_H-L2_BPNY_CH2CN_H_H_H_H-HCB_A-AA", n:126, sg:"P6/m", cell:"a = b = 37.67 Å, c = 3.59 Å, γ = 120°", comp:"C78H36N6S6", kb:5.9, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:29.9, pld:29.7, sa:1894, vf:52.1, rho:0.47 },
+  "BPAN|TFB":      { name:"T3_BENZ_CHO_H-L2_BPNY_CH2CN_H_H_H_H-HCB_A-AA", n:108, sg:"P6/m", cell:"a = b = 30.42 Å, c = 3.59 Å, γ = 120°", comp:"C66H36N6", kb:5.1, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:23.0, pld:22.8, sa:1846, vf:42.0, rho:0.53 },
+  "BPAN|TFPA":     { name:"T3_TPAM_CHO_H_H-L2_BPNY_CH2CN_H_H_H_H-HCB_A-AA", n:152, sg:"P6", cell:"a = b = 39.49 Å, c = 4.59 Å, γ = 120°", comp:"C90H54N8", kb:7.1, opt:"MACE-MP-0-D3", c0:4.72, c_opt:4.59, lcd:32.5, pld:32.1, sa:2717, vf:55.6, rho:0.33 },
+  "BPAN|TFPB":     { name:"T3_TPBZ_CHO_H_H_H_H_H-L2_BPNY_CH2CN_H_H_H_H-HCB_A-AA", n:168, sg:"P6/m", cell:"a = b = 45.54 Å, c = 3.59 Å, γ = 120°", comp:"C102H60N6", kb:7.8, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:37.2, pld:37.0, sa:2248, vf:59.5, rho:0.35 },
+  "BPAN|TFPP":     { name:"S4_PHPR_CHO_H_H_H_H_H_H-L2_BPNY_CH2CN_H_H_H_H-SQL_A-AA", n:268, sg:"P2", cell:"a = b = 42.82 Å, c = 5.40 Å, γ = 90°", comp:"C160H92N16", kb:12.2, opt:"MACE-MP-0-D3", c0:5.42, c_opt:5.4, lcd:14.2, pld:13.5, sa:4205, vf:36.9, rho:0.38 },
+  "BPAN|TFPT":     { name:"T3_TPTZ_CHO_H_H_H_H-L2_BPNY_CH2CN_H_H_H_H-HCB_A-AA", n:162, sg:"P6/m", cell:"a = b = 44.91 Å, c = 3.58 Å, γ = 120°", comp:"C96H54N12", kb:7.5, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.58, lcd:36.5, pld:36.3, sa:2208, vf:58.9, rho:0.36 },
+  "BPDA|TAPA":     { name:"T3_TPAM_NH2-L2_BPNY_CHO_H-HCB_A-AA", n:140, sg:"P6", cell:"a = b = 39.21 Å, c = 4.59 Å, γ = 120°", comp:"C78H54N8", kb:6.5, opt:"MACE-MP-0-D3", c0:4.72, c_opt:4.59, lcd:32.0, pld:31.7, sa:3059, vf:58.4, rho:0.3 },
+  "BPDA|TAPB":     { name:"T3_TPBZ_NH2-L2_BPNY_CHO_H-HCB_A-AA", n:156, sg:"P6/m", cell:"a = b = 44.63 Å, c = 3.60 Å, γ = 120°", comp:"C90H60N6", kb:7.2, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:37.1, pld:37.0, sa:2383, vf:60.8, rho:0.33 },
+  "BPDA|TAPP":     { name:"S4_PHPR_NH2-L2_BPNY_CHO_H-SQL_A-AA", n:252, sg:"P2", cell:"a = b = 42.25 Å, c = 5.41 Å, γ = 90°", comp:"C144H92N16", kb:11.5, opt:"MACE-MP-0-D3", c0:5.42, c_opt:5.41, lcd:15.2, pld:14.5, sa:4629, vf:39.2, rho:0.35 },
+  "BPDA|TAPT":     { name:"T3_TPTZ_NH2-L2_BPNY_CHO_H-HCB_A-AA", n:150, sg:"P6/m", cell:"a = b = 44.29 Å, c = 3.59 Å, γ = 120°", comp:"C84H54N12", kb:7.0, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:36.8, pld:36.6, sa:2360, vf:60.6, rho:0.33 },
+  "BPDA|TMT":      { name:"T3_TRZN_CH3-L2_BPNY_CHO_H-HCB_A-AA", n:96, sg:"P6/m", cell:"a = b = 29.90 Å, c = 3.59 Å, γ = 120°", comp:"C54H36N6", kb:4.6, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:23.0, pld:22.7, sa:2315, vf:45.6, rho:0.46 },
+  "BPDA|TPBH":     { name:"T3_TPBZ_CONHNH2_H_H_H_H_H-L2_BPNY_CHO_H_H_H_H-HCB_A-AA", n:180, sg:"P6/m", cell:"a = b = 52.24 Å, c = 3.59 Å, γ = 120°", comp:"C96H66N12O6", kb:8.3, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:44.4, pld:44.3, sa:2432, vf:65.9, rho:0.29 },
+  "BPDH|BTCA":     { name:"S4_BENZ_CHO_H-L2_BPNY_CONHNH2_H_H_H_H-SQL_A-AA", n:152, sg:"P2/m", cell:"a = 37.77 Å, b = 21.71 Å, c = 3.60 Å", comp:"C76H52N16O8", kb:7.1, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:5.8, pld:5.2, sa:2010, vf:5.5, rho:0.74 },
+  "BPDH|BTT":      { name:"T3_BTTP_CHO_H-L2_BPNY_CONHNH2_H_H_H_H-HCB_A-AA", n:138, sg:"P6/m", cell:"a = b = 44.35 Å, c = 3.58 Å, γ = 120°", comp:"C72H42N12O6S6", kb:6.5, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.58, lcd:37.1, pld:36.9, sa:2159, vf:60.8, rho:0.37 },
+  "BPDH|TFB":      { name:"T3_BENZ_CHO_H-L2_BPNY_CONHNH2_H_H_H_H-HCB_A-AA", n:120, sg:"P6/m", cell:"a = b = 37.40 Å, c = 3.58 Å, γ = 120°", comp:"C60H42N12O6", kb:5.7, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.58, lcd:30.1, pld:29.9, sa:2337, vf:54.8, rho:0.39 },
+  "BPDH|TFPA":     { name:"T3_TPAM_CHO_H_H-L2_BPNY_CONHNH2_H_H_H_H-HCB_A-AA", n:164, sg:"P6", cell:"a = b = 46.54 Å, c = 4.62 Å, γ = 120°", comp:"C84H60N14O6", kb:7.6, opt:"MACE-MP-0-D3", c0:4.72, c_opt:4.62, lcd:39.4, pld:39.2, sa:3155, vf:64.4, rho:0.26 },
+  "BPDH|TFPB":     { name:"T3_TPBZ_CHO_H_H_H_H_H-L2_BPNY_CONHNH2_H_H_H_H-HCB_A-AA", n:180, sg:"P6/m", cell:"a = b = 52.05 Å, c = 3.58 Å, γ = 120°", comp:"C96H66N12O6", kb:8.3, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.58, lcd:44.7, pld:44.6, sa:2421, vf:65.7, rho:0.29 },
+  "BPDH|TFPP":     { name:"S4_PHPR_CHO_H_H_H_H_H_H-L2_BPNY_CONHNH2_H_H_H_H-SQL_A-AA", n:284, sg:"P2", cell:"a = b = 48.78 Å, c = 5.40 Å, γ = 90°", comp:"C152H100N24O8", kb:12.9, opt:"MACE-MP-0-D3", c0:5.42, c_opt:5.4, lcd:17.2, pld:16.6, sa:5081, vf:46.9, rho:0.31 },
+  "BPDH|TFPT":     { name:"T3_TPTZ_CHO_H_H_H_H-L2_BPNY_CONHNH2_H_H_H_H-HCB_A-AA", n:174, sg:"P6/m", cell:"a = b = 51.61 Å, c = 3.58 Å, γ = 120°", comp:"C90H60N18O6", kb:8.0, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.58, lcd:44.2, pld:44.1, sa:2389, vf:65.5, rho:0.3 },
+  "BPDH|TFPy":     { name:"CUSTOM_TFPy_BPDH-HCB_A-AA", n:178, sg:"P2/m", cell:"a = 51.98 Å, b = 51.53 Å, c = 3.58 Å, γ = 120°", comp:"C94H64N14O6", kb:8.2, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.58, lcd:44.3, pld:44.2, sa:2401, vf:65.6, rho:0.3, src:"custom" },
+  "BPDH|Tp":       { name:"T3_BENZ_CHO_OH-L2_BPNY_CONHNH2_H_H_H_H-HCB_A-AA", n:126, sg:"P6/m", cell:"a = b = 37.45 Å, c = 3.57 Å, γ = 120°", comp:"C60H42N12O12", kb:5.9, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.57, lcd:30.1, pld:29.9, sa:2047, vf:54.7, rho:0.43 },
+  "BTCA|Bpy":      { name:"S4_BENZ_CHO-L2_2BPD_NH2_H-SQL_A-AA", n:112, sg:"P2/m", cell:"a = 28.93 Å, b = 16.52 Å, c = 3.60 Å, γ = 90°", comp:"C60H36N16", kb:5.3, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:6.0, pld:5.4, sa:499, vf:2.6, rho:0.95 },
+  "BTCA|BpyDH":    { name:"S4_BENZ_CHO_H-L2_2BPD_CONHNH2_H_H_H-SQL_A-AA", n:144, sg:"P2/m", cell:"a = 37.81 Å, b = 21.72 Å, c = 3.60 Å", comp:"C68H44N24O8", kb:6.7, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:5.8, pld:5.2, sa:2207, vf:6.5, rho:0.75 },
+  "BTCA|DAA":      { name:"S4_BENZ_CHO-L2_ANTR_NH2_H-SQL_A-AA", n:128, sg:"P2/m", cell:"a = 29.04 Å, b = 16.51 Å, c = 3.63 Å, γ = 88°", comp:"C76H44N8", kb:6.0, opt:"MACE-MP-0-D3", c0:3.61, c_opt:3.63, lcd:5.0, pld:4.3, sa:278, vf:0.9, rho:1.02 },
+  "BTCA|DABDT":    { name:"S4_BENZ_CHO_H-L2_BENZ_NH2_SH_H-SQL_A-AA", n:88, sg:"P1", cell:"a = 23.81 Å, b = 13.46 Å, c = 3.58 Å", comp:"C44H28N8S8", kb:4.2, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.58, lcd:5.3, pld:4.6, sa:343, vf:1.6, rho:1.34 },
+  "BTCA|DATP":     { name:"S4_BENZ_CHO-L2_TPNY_NH2_H-SQL_A-AA", n:160, sg:"P2/m", cell:"a = 37.28 Å, b = 21.60 Å, c = 3.60 Å", comp:"C92H60N8", kb:7.4, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:5.5, pld:4.8, sa:1298, vf:3.0, rho:0.73 },
+  "BTCA|DHTP":     { name:"S4_BENZ_CHO_H-L2_BENZ_CONHNH2_OH_H-SQL_A-AA", n:120, sg:"P2/m", cell:"a = 30.48 Å, b = 17.53 Å, c = 3.59 Å", comp:"C52H36N16O16", kb:5.7, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:4.8, pld:4.1, sa:591, vf:1.2, rho:0.99 },
+  "BTCA|Pa1":      { name:"S4_BENZ_CHO-L2_BENZ_NH2_H-SQL_A-AA", n:80, sg:"P2/m", cell:"a = 21.79 Å, b = 13.09 Å, c = 3.55 Å, γ = 86°", comp:"C44H28N8", kb:3.9, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.55, lcd:4.3, pld:3.6, sa:194, vf:0.3, rho:1.1 },
+  "BTCA|TDH":      { name:"S4_BENZ_CHO_H-L2_BENZ_CONHNH2_H_H-SQL_A-AA", n:112, sg:"P2/m", cell:"a = 30.11 Å, b = 17.16 Å, c = 3.61 Å, γ = 89°", comp:"C52H36N16O8", kb:5.3, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.61, lcd:5.6, pld:5.0, sa:842, vf:4.0, rho:0.9 },
+  "BTDCA|TAPA":    { name:"T3_TPAM_NH2_H_H-L2_BTPH_CHO_H_H-HCB_A-AA", n:122, sg:"P6", cell:"a = b = 36.77 Å, c = 4.57 Å, γ = 120°", comp:"C66H42N8S6", kb:5.7, opt:"MACE-MP-0-D3", c0:4.72, c_opt:4.57, lcd:28.1, pld:27.8, sa:2878, vf:54.7, rho:0.35 },
+  "BTDCA|TAPB":    { name:"T3_TPBZ_NH2_H_H_H_H_H-L2_BTPH_CHO_H_H-HCB_A-AA", n:138, sg:"P6/m", cell:"a = b = 42.50 Å, c = 3.60 Å, γ = 120°", comp:"C78H48N6S6", kb:6.5, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:34.2, pld:34.0, sa:2263, vf:58.7, rho:0.37 },
+  "BTDCA|TAPP":    { name:"S4_PHPR_NH2_H_H_H_H_H_H-L2_BTPH_CHO_H_H-SQL_A-AA", n:228, sg:"P2", cell:"a = b = 40.50 Å, c = 5.41 Å, γ = 90°", comp:"C128H76N16S8", kb:10.4, opt:"MACE-MP-0-D3", c0:5.42, c_opt:5.41, lcd:15.8, pld:15.1, sa:3780, vf:38.4, rho:0.39 },
+  "BTDCA|TAPT":    { name:"T3_TPTZ_NH2_H_H_H_H-L2_BTPH_CHO_H_H-HCB_A-AA", n:132, sg:"P6/m", cell:"a = b = 41.20 Å, c = 3.53 Å, γ = 120°", comp:"C72H42N12S6", kb:6.2, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.53, lcd:31.9, pld:31.7, sa:2145, vf:56.6, rho:0.41 },
+  "BTDCA|TMT":     { name:"T3_TRZN_CH3-L2_BTPH_CHO_H_H-HCB_A-AA", n:78, sg:"P6/m", cell:"a = b = 27.51 Å, c = 3.60 Å, γ = 120°", comp:"C42H24N6S6", kb:3.8, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:19.5, pld:19.2, sa:2078, vf:40.4, rho:0.57 },
+  "BTDCA|TPBH":    { name:"T3_TPBZ_CONHNH2_H_H_H_H_H-L2_BTPH_CHO_H_H-HCB_A-AA", n:162, sg:"P6/m", cell:"a = b = 49.24 Å, c = 3.56 Å, γ = 120°", comp:"C84H54N12O6S6", kb:7.5, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.56, lcd:40.2, pld:40.1, sa:2263, vf:63.1, rho:0.34 },
+  "BTT|Bpy":       { name:"T3_BTTP_CHO-L2_2BPD_NH2_H-HCB_A-AA", n:108, sg:"P6/m", cell:"a = b = 36.57 Å, c = 3.59 Å, γ = 120°", comp:"C60H30N12S6", kb:5.1, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:29.7, pld:29.5, sa:2051, vf:54.2, rho:0.44 },
+  "BTT|BpyDH":     { name:"T3_BTTP_CHO_H-L2_2BPD_CONHNH2_H_H_H-HCB_A-AA", n:132, sg:"P6/m", cell:"a = b = 43.97 Å, c = 3.58 Å, γ = 120°", comp:"C66H36N18O6S6", kb:6.2, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.58, lcd:36.5, pld:36.4, sa:2135, vf:60.8, rho:0.38 },
+  "BTT|DAA":       { name:"T3_BTTP_CHO-L2_ANTR_NH2_H-HCB_A-AA", n:120, sg:"P6/m", cell:"a = b = 37.48 Å, c = 3.61 Å, γ = 120°", comp:"C72H36N6S6", kb:5.7, opt:"MACE-MP-0-D3", c0:3.61, c_opt:3.61, lcd:28.7, pld:28.5, sa:2049, vf:53.2, rho:0.45 },
+  "BTT|DABDT":     { name:"T3_BTTP_CHO_H-L2_BENZ_NH2_SH_H-HCB_A-AA", n:90, sg:"P6/m", cell:"a = b = 28.90 Å, c = 3.61 Å, γ = 120°", comp:"C48H24N6S12", kb:4.3, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.61, lcd:19.0, pld:18.7, sa:1641, vf:37.0, rho:0.68 },
+  "BTT|DAN":       { name:"T3_BTTP_CHO-L2_NAP2_NH2_H-HCB_A-AA", n:102, sg:"P6/m", cell:"a = b = 30.54 Å, c = 3.60 Å, γ = 120°", comp:"C60H30N6S6", kb:4.9, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:21.0, pld:20.8, sa:1806, vf:41.4, rho:0.59 },
+  "BTT|DATP":      { name:"T3_BTTP_CHO-L2_TPNY_NH2_H-HCB_A-AA", n:144, sg:"P6/m", cell:"a = b = 44.58 Å, c = 3.60 Å, γ = 120°", comp:"C84H48N6S6", kb:6.7, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:37.9, pld:37.8, sa:2186, vf:61.0, rho:0.36 },
+  "BTT|DHTP":      { name:"T3_BTTP_CHO_H-L2_BENZ_CONHNH2_OH_H-HCB_A-AA", n:114, sg:"P6/m", cell:"a = b = 37.00 Å, c = 3.51 Å, γ = 120°", comp:"C54H30N12O12S6", kb:5.4, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.51, lcd:29.1, pld:29.0, sa:1848, vf:53.1, rho:0.49 },
+  "BTT|PDAN":      { name:"T3_BTTP_CHO-L2_BENZ_CH2CN_H-HCB_A-AA", n:96, sg:"P6/m", cell:"a = b = 30.29 Å, c = 3.59 Å, γ = 120°", comp:"C60H24N6S6", kb:4.6, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:21.9, pld:21.7, sa:1722, vf:42.2, rho:0.59 },
+  "BTT|Pa1":       { name:"T3_BTTP_CHO-L2_BENZ_NH2_H-HCB_A-AA", n:84, sg:"P6/m", cell:"a = b = 29.57 Å, c = 3.60 Å, γ = 120°", comp:"C48H24N6S6", kb:4.1, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:23.0, pld:22.8, sa:1922, vf:45.4, rho:0.53 },
+  "BTT|Pa2Br":     { name:"T3_BTTP_CHO_H-L2_BENZ_NH2_Br_H-HCB_A-AA", n:84, sg:"P6/m", cell:"a = b = 29.70 Å, c = 3.60 Å, γ = 120°", comp:"C48H18Br6N6S6", kb:4.1, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:19.9, pld:19.6, sa:1352, vf:39.7, rho:0.82 },
+  "BTT|Pa2COOH":   { name:"T3_BTTP_CHO_H-L2_BENZ_NH2_COOH_H-HCB_A-AA", n:102, sg:"P6", cell:"a = b = 29.54 Å, c = 4.43 Å, γ = 120°", comp:"C54H24N6O12S6", kb:4.9, opt:"MACE-MP-0-D3", c0:4.68, c_opt:4.43, lcd:19.8, pld:19.4, sa:2036, vf:40.0, rho:0.57 },
+  "BTT|TDH":       { name:"T3_BTTP_CHO_H-L2_BENZ_CONHNH2_H_H-HCB_A-AA", n:108, sg:"P6/m", cell:"a = b = 37.10 Å, c = 3.59 Å, γ = 120°", comp:"C54H30N12O6S6", kb:5.1, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:30.0, pld:29.8, sa:2061, vf:54.8, rho:0.44 },
+  "BpyDA|TAPA":    { name:"T3_TPAM_NH2-L2_2BPD_CHO_H-HCB_A-AA", n:134, sg:"P6", cell:"a = b = 38.92 Å, c = 4.62 Å, γ = 120°", comp:"C72H48N14", kb:6.3, opt:"MACE-MP-0-D3", c0:4.72, c_opt:4.62, lcd:31.5, pld:31.2, sa:3107, vf:58.2, rho:0.3 },
+  "BpyDA|TAPB":    { name:"T3_TPBZ_NH2-L2_2BPD_CHO_H-HCB_A-AA", n:150, sg:"P6/m", cell:"a = b = 44.28 Å, c = 3.59 Å, γ = 120°", comp:"C84H54N12", kb:7.0, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:36.5, pld:36.4, sa:2388, vf:60.7, rho:0.34 },
+  "BpyDA|TAPP":    { name:"S4_PHPR_NH2-L2_2BPD_CHO_H-SQL_A-AA", n:244, sg:"P2", cell:"a = b = 42.29 Å, c = 5.41 Å, γ = 90°", comp:"C136H84N24", kb:11.1, opt:"MACE-MP-0-D3", c0:5.42, c_opt:5.41, lcd:15.5, pld:14.8, sa:4702, vf:39.8, rho:0.35 },
+  "BpyDA|TAPT":    { name:"T3_TPTZ_NH2-L2_2BPD_CHO_H-HCB_A-AA", n:144, sg:"P6/m", cell:"a = b = 43.82 Å, c = 3.59 Å, γ = 120°", comp:"C78H48N18", kb:6.7, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:36.2, pld:36.1, sa:2350, vf:60.4, rho:0.34 },
+  "BpyDA|TMT":     { name:"T3_TRZN_CH3-L2_2BPD_CHO_H-HCB_A-AA", n:90, sg:"P6/m", cell:"a = b = 29.66 Å, c = 3.60 Å, γ = 120°", comp:"C48H30N12", kb:4.3, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:22.7, pld:22.5, sa:2322, vf:45.8, rho:0.47 },
+  "BpyDA|TPBH":    { name:"T3_TPBZ_CONHNH2_H_H_H_H_H-L2_2BPD_CHO_H_H_H-HCB_A-AA", n:174, sg:"P6/m", cell:"a = b = 51.65 Å, c = 3.58 Å, γ = 120°", comp:"C90H60N18O6", kb:8.0, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.58, lcd:43.7, pld:43.6, sa:2388, vf:65.6, rho:0.3 },
+  "BpyDH|TFB":     { name:"T3_BENZ_CHO_H-L2_2BPD_CONHNH2_H_H_H-HCB_A-AA", n:114, sg:"P6/m", cell:"a = b = 37.02 Å, c = 3.58 Å, γ = 120°", comp:"C54H36N18O6", kb:5.4, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.58, lcd:29.6, pld:29.5, sa:2316, vf:54.6, rho:0.4 },
+  "BpyDH|TFPA":    { name:"T3_TPAM_CHO_H_H-L2_2BPD_CONHNH2_H_H_H-HCB_A-AA", n:158, sg:"P6", cell:"a = b = 46.26 Å, c = 4.63 Å, γ = 120°", comp:"C78H54N20O6", kb:7.3, opt:"MACE-MP-0-D3", c0:4.72, c_opt:4.63, lcd:38.9, pld:38.7, sa:3157, vf:64.2, rho:0.26 },
+  "BpyDH|TFPB":    { name:"T3_TPBZ_CHO_H_H_H_H_H-L2_2BPD_CONHNH2_H_H_H-HCB_A-AA", n:174, sg:"P6/m", cell:"a = b = 51.72 Å, c = 3.58 Å, γ = 120°", comp:"C90H60N18O6", kb:8.0, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.58, lcd:44.1, pld:44.0, sa:2414, vf:65.7, rho:0.3 },
+  "BpyDH|TFPP":    { name:"S4_PHPR_CHO_H_H_H_H_H_H-L2_2BPD_CONHNH2_H_H_H-SQL_A-AA", n:276, sg:"P2", cell:"a = b = 48.81 Å, c = 5.40 Å, γ = 90°", comp:"C144H92N32O8", kb:12.5, opt:"MACE-MP-0-D3", c0:5.42, c_opt:5.4, lcd:17.5, pld:16.9, sa:5031, vf:47.6, rho:0.31 },
+  "BpyDH|TFPT":    { name:"T3_TPTZ_CHO_H_H_H_H-L2_2BPD_CONHNH2_H_H_H-HCB_A-AA", n:168, sg:"P6/m", cell:"a = b = 51.22 Å, c = 3.58 Å, γ = 120°", comp:"C84H54N24O6", kb:7.8, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.58, lcd:43.6, pld:43.5, sa:2361, vf:65.4, rho:0.31 },
+  "BpyDH|TFPy":    { name:"CUSTOM_TFPy_BpyDH-HCB_A-AA", n:172, sg:"P2/m", cell:"a = 51.61 Å, b = 51.18 Å, c = 3.57 Å, γ = 120°", comp:"C88H58N20O6", kb:7.9, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.57, lcd:43.7, pld:43.6, sa:2396, vf:65.5, rho:0.3, src:"custom" },
+  "BpyDH|Tp":      { name:"T3_BENZ_CHO_OH-L2_2BPD_CONHNH2_H_H_H-HCB_A-AA", n:120, sg:"P6/m", cell:"a = b = 37.12 Å, c = 3.57 Å, γ = 120°", comp:"C54H36N18O12", kb:5.7, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.57, lcd:29.8, pld:29.6, sa:2037, vf:54.7, rho:0.44 },
+  "Bpy|TFB":       { name:"T3_BENZ_CHO-L2_2BPD_NH2_H-HCB_A-AA", n:90, sg:"P6/m", cell:"a = b = 29.46 Å, c = 3.59 Å, γ = 120°", comp:"C48H30N12", kb:4.3, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:22.7, pld:22.5, sa:2260, vf:45.4, rho:0.48 },
+  "Bpy|TFPA":      { name:"T3_TPAM_CHO-L2_2BPD_NH2_H-HCB_A-AA", n:134, sg:"P6", cell:"a = b = 38.89 Å, c = 4.61 Å, γ = 120°", comp:"C72H48N14", kb:6.3, opt:"MACE-MP-0-D3", c0:4.72, c_opt:4.61, lcd:32.3, pld:32.0, sa:3116, vf:58.2, rho:0.31 },
+  "Bpy|TFPB":      { name:"T3_TPBZ_CHO-L2_2BPD_NH2_H-HCB_A-AA", n:150, sg:"P6/m", cell:"a = b = 44.30 Å, c = 3.59 Å, γ = 120°", comp:"C84H54N12", kb:7.0, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:37.4, pld:37.3, sa:2379, vf:60.7, rho:0.33 },
+  "Bpy|TFPP":      { name:"S4_PHPR_CHO-L2_2BPD_NH2_H-SQL_A-AA", n:244, sg:"P2", cell:"a = b = 42.07 Å, c = 5.39 Å, γ = 90°", comp:"C136H84N24", kb:11.1, opt:"MACE-MP-0-D3", c0:5.42, c_opt:5.39, lcd:19.8, pld:19.2, sa:3636, vf:44.1, rho:0.36 },
+  "Bpy|TFPPy":     { name:"CUSTOM_TFPPy_Bpy-SQL_A-AA", n:220, sg:"P222", cell:"a = 37.06 Å, b = 42.27 Å, c = 3.89 Å", comp:"C128H76N16", kb:10.0, opt:"MACE-MP-0-D3", c0:3.96, c_opt:3.89, lcd:20.4, pld:20.1, sa:2177, vf:44.0, rho:0.5, src:"custom" },
+  "Bpy|TFPT":      { name:"T3_TPTZ_CHO-L2_2BPD_NH2_H-HCB_A-AA", n:144, sg:"P6/m", cell:"a = b = 43.87 Å, c = 3.59 Å, γ = 120°", comp:"C78H48N18", kb:6.7, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:37.1, pld:37.0, sa:2342, vf:60.5, rho:0.34 },
+  "Bpy|Tp":        { name:"T3_BENZ_CHO_OH-L2_2BPD_NH2_H-HCB_A-AA", n:96, sg:"P6/m", cell:"a = b = 29.45 Å, c = 3.58 Å, γ = 120°", comp:"C48H30N12O6", kb:4.6, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.58, lcd:22.7, pld:22.5, sa:1925, vf:44.8, rho:0.54 },
+  "DAA|TFB":       { name:"T3_BENZ_CHO-L2_ANTR_NH2_H-HCB_A-AA", n:102, sg:"P6/m", cell:"a = b = 30.18 Å, c = 3.61 Å, γ = 120°", comp:"C60H36N6", kb:4.9, opt:"MACE-MP-0-D3", c0:3.61, c_opt:3.61, lcd:21.7, pld:21.4, sa:2205, vf:43.2, rho:0.49 },
+  "DAA|TFPA":      { name:"T3_TPAM_CHO-L2_ANTR_NH2_H-HCB_A-AA", n:146, sg:"P6", cell:"a = b = 39.59 Å, c = 4.60 Å, γ = 120°", comp:"C84H54N8", kb:6.8, opt:"MACE-MP-0-D3", c0:4.72, c_opt:4.6, lcd:30.9, pld:30.6, sa:3041, vf:57.1, rho:0.31 },
+  "DAA|TFPB":      { name:"T3_TPBZ_CHO-L2_ANTR_NH2_H-HCB_A-AA", n:162, sg:"P6/m", cell:"a = b = 45.12 Å, c = 3.60 Å, γ = 120°", comp:"C96H60N6", kb:7.5, opt:"MACE-MP-0-D3", c0:3.61, c_opt:3.6, lcd:36.3, pld:36.1, sa:2366, vf:59.9, rho:0.34 },
+  "DAA|TFPP":      { name:"S4_PHPR_CHO-L2_ANTR_NH2_H-SQL_A-AA", n:260, sg:"P2", cell:"a = b = 42.35 Å, c = 5.39 Å, γ = 90°", comp:"C152H92N16", kb:11.8, opt:"MACE-MP-0-D3", c0:5.42, c_opt:5.39, lcd:16.9, pld:16.3, sa:3735, vf:41.1, rho:0.37 },
+  "DAA|TFPT":      { name:"T3_TPTZ_CHO-L2_ANTR_NH2_H-HCB_A-AA", n:156, sg:"P6/m", cell:"a = b = 44.92 Å, c = 3.61 Å, γ = 120°", comp:"C90H54N12", kb:7.2, opt:"MACE-MP-0-D3", c0:3.61, c_opt:3.61, lcd:36.3, pld:36.1, sa:2332, vf:60.2, rho:0.34 },
+  "DAA|Tp":        { name:"T3_BENZ_CHO_OH-L2_ANTR_NH2_H-HCB_A-AA", n:108, sg:"P6/m", cell:"a = b = 30.18 Å, c = 3.61 Å, γ = 120°", comp:"C60H36N6O6", kb:5.1, opt:"MACE-MP-0-D3", c0:3.61, c_opt:3.61, lcd:21.7, pld:21.5, sa:1875, vf:42.9, rho:0.55 },
+  "DABDT|TFB":     { name:"T3_BENZ_CHO_H-L2_BENZ_NH2_SH_H-HCB_A-AA", n:72, sg:"P6/m", cell:"a = b = 22.31 Å, c = 3.60 Å, γ = 120°", comp:"C36H24N6S6", kb:3.5, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:12.8, pld:12.5, sa:1631, vf:22.1, rho:0.78 },
+  "DABDT|TFPA":    { name:"T3_TPAM_CHO_H_H-L2_BENZ_NH2_SH_H-HCB_A-AA", n:116, sg:"P6", cell:"a = b = 31.83 Å, c = 4.67 Å, γ = 120°", comp:"C60H42N8S6", kb:5.5, opt:"MACE-MP-0-D3", c0:4.72, c_opt:4.67, lcd:22.7, pld:22.3, sa:2579, vf:46.5, rho:0.43 },
+  "DABDT|TFPP":    { name:"S4_PHPR_CHO_H_H_H_H_H_H-L2_BENZ_NH2_SH_H-SQL_A-AA", n:220, sg:"P2", cell:"a = b = 35.72 Å, c = 5.38 Å, γ = 90°", comp:"C120H76N16S8", kb:10.1, opt:"MACE-MP-0-D3", c0:5.42, c_opt:5.38, lcd:16.7, pld:15.9, sa:2535, vf:35.8, rho:0.48 },
+  "DABDT|Tp":      { name:"T3_BENZ_CHO_OH-L2_BENZ_NH2_SH_H-HCB_A-AA", n:78, sg:"P6/m", cell:"a = b = 22.47 Å, c = 3.59 Å, γ = 120°", comp:"C36H24N6O6S6", kb:3.8, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:13.1, pld:12.8, sa:1338, vf:22.9, rho:0.88 },
+  "DAN|TFB":       { name:"T3_BENZ_CHO-L2_NAP2_NH2_H-HCB_A-AA", n:84, sg:"P6/m", cell:"a = b = 23.42 Å, c = 3.59 Å, γ = 120°", comp:"C48H30N6", kb:4.1, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:14.0, pld:13.6, sa:1877, vf:25.7, rho:0.67 },
+  "DAN|TFPA":      { name:"T3_TPAM_CHO-L2_NAP2_NH2_H-HCB_A-AA", n:128, sg:"P6", cell:"a = b = 32.42 Å, c = 4.60 Å, γ = 120°", comp:"C72H48N8", kb:6.0, opt:"MACE-MP-0-D3", c0:4.72, c_opt:4.6, lcd:23.1, pld:22.7, sa:2796, vf:46.6, rho:0.41 },
+  "DAN|TFPB":      { name:"T3_TPBZ_CHO-L2_NAP2_NH2_H-HCB_A-AA", n:144, sg:"P6/m", cell:"a = b = 37.98 Å, c = 3.60 Å, γ = 120°", comp:"C84H54N6", kb:6.7, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:28.4, pld:28.2, sa:2170, vf:51.5, rho:0.42 },
+  "DAN|TFPT":      { name:"T3_TPTZ_CHO-L2_NAP2_NH2_H-HCB_A-AA", n:138, sg:"P6/m", cell:"a = b = 37.93 Å, c = 3.60 Å, γ = 120°", comp:"C78H48N12", kb:6.4, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:28.4, pld:28.2, sa:2160, vf:51.6, rho:0.43 },
+  "DAN|Tp":        { name:"T3_BENZ_CHO_OH-L2_NAP2_NH2_H-HCB_A-AA", n:90, sg:"P6/m", cell:"a = b = 23.26 Å, c = 3.60 Å, γ = 120°", comp:"C48H30N6O6", kb:4.3, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:13.8, pld:13.5, sa:1561, vf:24.6, rho:0.78 },
+  "DATP|TFB":      { name:"T3_BENZ_CHO-L2_TPNY_NH2_H-HCB_A-AA", n:126, sg:"P6/m", cell:"a = b = 37.28 Å, c = 3.60 Å, γ = 120°", comp:"C72H48N6", kb:5.9, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:30.5, pld:30.3, sa:2357, vf:54.3, rho:0.38 },
+  "DATP|TFPA":     { name:"T3_TPAM_CHO-L2_TPNY_NH2_H-HCB_A-AA", n:170, sg:"P6", cell:"a = b = 46.56 Å, c = 4.57 Å, γ = 120°", comp:"C96H66N8", kb:7.8, opt:"MACE-MP-0-D3", c0:4.72, c_opt:4.57, lcd:39.9, pld:39.7, sa:3156, vf:64.1, rho:0.26 },
+  "DATP|TFPB":     { name:"T3_TPBZ_CHO-L2_TPNY_NH2_H-HCB_A-AA", n:186, sg:"P6/m", cell:"a = b = 52.04 Å, c = 3.60 Å, γ = 120°", comp:"C108H72N6", kb:8.6, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:45.3, pld:45.2, sa:2427, vf:65.7, rho:0.29 },
+  "DATP|TFPP":     { name:"S4_PHPR_CHO-L2_TPNY_NH2_H-SQL_A-AA", n:292, sg:"P2", cell:"a = b = 48.26 Å, c = 5.40 Å, γ = 90°", comp:"C168H108N16", kb:13.2, opt:"MACE-MP-0-D3", c0:5.42, c_opt:5.4, lcd:16.9, pld:16.3, sa:5222, vf:45.2, rho:0.31 },
+  "DATP|TFPT":     { name:"T3_TPTZ_CHO-L2_TPNY_NH2_H-HCB_A-AA", n:180, sg:"P6/m", cell:"a = b = 51.89 Å, c = 3.60 Å, γ = 120°", comp:"C102H66N12", kb:8.3, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:45.1, pld:45.0, sa:2420, vf:65.7, rho:0.29 },
+  "DATP|Tp":       { name:"T3_BENZ_CHO_OH-L2_TPNY_NH2_H-HCB_A-AA", n:132, sg:"P6/m", cell:"a = b = 37.28 Å, c = 3.60 Å, γ = 120°", comp:"C72H48N6O6", kb:6.2, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:30.5, pld:30.3, sa:2078, vf:54.1, rho:0.42 },
+  "DHTA|TAPA":     { name:"T3_TPAM_NH2-L2_BENZ_CHO_OH_H-HCB_A-AA", n:116, sg:"P6", cell:"a = b = 32.01 Å, c = 4.63 Å, γ = 120°", comp:"C60H42N8O6", kb:5.5, opt:"MACE-MP-0-D3", c0:4.72, c_opt:4.63, lcd:25.1, pld:24.8, sa:2674, vf:49.8, rho:0.39 },
+  "DHTA|TAPB":     { name:"T3_TPBZ_NH2-L2_BENZ_CHO_OH_H-HCB_A-AA", n:132, sg:"P6/m", cell:"a = b = 37.35 Å, c = 3.60 Å, γ = 120°", comp:"C72H48N6O6", kb:6.2, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:29.9, pld:29.8, sa:2076, vf:53.9, rho:0.42 },
+  "DHTA|TAPP":     { name:"S4_PHPR_NH2-L2_BENZ_CHO_OH_H-SQL_A-AA", n:220, sg:"P2", cell:"a = b = 35.78 Å, c = 5.36 Å, γ = 90°", comp:"C120H76N16O8", kb:10.0, opt:"MACE-MP-0-D3", c0:5.42, c_opt:5.36, lcd:15.2, pld:14.5, sa:2871, vf:35.7, rho:0.45 },
+  "DHTA|TAPT":     { name:"T3_TPTZ_NH2-L2_BENZ_CHO_OH_H-HCB_A-AA", n:126, sg:"P6/m", cell:"a = b = 36.82 Å, c = 3.59 Å, γ = 120°", comp:"C66H42N12O6", kb:5.9, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:29.7, pld:29.5, sa:2027, vf:53.3, rho:0.43 },
+  "DHTA|TPBH":     { name:"T3_TPBZ_CONHNH2_H_H_H_H_H-L2_BENZ_CHO_OH_H-HCB_A-AA", n:156, sg:"P6/m", cell:"a = b = 44.87 Å, c = 3.58 Å, γ = 120°", comp:"C78H54N12O12", kb:7.2, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.58, lcd:37.7, pld:37.5, sa:2159, vf:60.8, rho:0.36 },
+  "DHTP|TFB":      { name:"T3_BENZ_CHO_H-L2_BENZ_CONHNH2_OH_H-HCB_A-AA", n:96, sg:"P6/m", cell:"a = b = 30.45 Å, c = 3.54 Å, γ = 120°", comp:"C42H30N12O12", kb:4.6, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.54, lcd:22.9, pld:22.7, sa:1988, vf:45.5, rho:0.52 },
+  "DHTP|TFPA":     { name:"T3_TPAM_CHO_H_H-L2_BENZ_CONHNH2_OH_H-HCB_A-AA", n:140, sg:"P6", cell:"a = b = 39.25 Å, c = 4.65 Å, γ = 120°", comp:"C66H48N14O12", kb:6.5, opt:"MACE-MP-0-D3", c0:4.72, c_opt:4.65, lcd:32.0, pld:31.7, sa:2824, vf:58.8, rho:0.33 },
+  "DHTP|TFPB":     { name:"T3_TPBZ_CHO_H_H_H_H_H-L2_BENZ_CONHNH2_OH_H-HCB_A-AA", n:156, sg:"P1", cell:"a = b = 44.70 Å, c = 3.52 Å, γ = 120°", comp:"C78H54N12O12", kb:7.2, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.52, lcd:36.7, pld:36.6, sa:2157, vf:59.9, rho:0.37 },
+  "DHTP|TFPP":     { name:"S4_PHPR_CHO_H_H_H_H_H_H-L2_BENZ_CONHNH2_OH_H-SQL_A-AA", n:252, sg:"P2", cell:"a = b = 42.62 Å, c = 5.40 Å, γ = 90°", comp:"C128H84N24O16", kb:11.5, opt:"MACE-MP-0-D3", c0:5.42, c_opt:5.4, lcd:17.8, pld:17.1, sa:3540, vf:43.0, rho:0.37 },
+  "DHTP|TFPT":     { name:"T3_TPTZ_CHO_H_H_H_H-L2_BENZ_CONHNH2_OH_H-HCB_A-AA", n:150, sg:"P6/m", cell:"a = b = 44.35 Å, c = 3.53 Å, γ = 120°", comp:"C72H48N18O12", kb:7.0, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.53, lcd:36.3, pld:36.2, sa:2147, vf:59.7, rho:0.38 },
+  "DHTP|Tp":       { name:"T3_BENZ_CHO_OH-L2_BENZ_CONHNH2_OH_H-HCB_A-AA", n:102, sg:"P6/m", cell:"a = b = 30.28 Å, c = 3.39 Å, γ = 120°", comp:"C42H30N12O18", kb:4.9, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.39, lcd:22.7, pld:22.5, sa:1624, vf:44.8, rho:0.61 },
+  "DMTA|TAPA":     { name:"T3_TPAM_NH2_H_H-L2_BENZ_CHO_OMe_H-HCB_A-AA", n:134, sg:"P6", cell:"a = b = 31.97 Å, c = 5.04 Å, γ = 120°", comp:"C66H54N8O6", kb:6.3, opt:"MACE-MP-0-D3", c0:5.12, c_opt:5.04, lcd:23.4, pld:22.9, sa:2822, vf:46.8, rho:0.39 },
+  "DMTA|TAPB":     { name:"T3_TPBZ_NH2_H_H_H_H_H-L2_BENZ_CHO_OMe_H-HCB_A-AA", n:150, sg:"P6", cell:"a = b = 37.50 Å, c = 5.03 Å, γ = 120°", comp:"C78H60N6O6", kb:7.0, opt:"MACE-MP-0-D3", c0:5.12, c_opt:5.03, lcd:29.3, pld:28.9, sa:2989, vf:53.9, rho:0.32 },
+  "DMTA|TAPP":     { name:"S4_PHPR_NH2_H_H_H_H_H_H-L2_BENZ_CHO_OMe_H-SQL_A-AA", n:244, sg:"P2", cell:"a = b = 35.96 Å, c = 5.38 Å, γ = 90°", comp:"C128H92N16O8", kb:11.1, opt:"MACE-MP-0-D3", c0:5.42, c_opt:5.38, lcd:15.4, pld:14.7, sa:2795, vf:32.8, rho:0.47 },
+  "DMTA|TAPT":     { name:"T3_TPTZ_NH2_H_H_H_H-L2_BENZ_CHO_OMe_H-HCB_A-AA", n:144, sg:"P6", cell:"a = b = 37.00 Å, c = 5.04 Å, γ = 120°", comp:"C72H54N12O6", kb:6.7, opt:"MACE-MP-0-D3", c0:5.12, c_opt:5.04, lcd:28.5, pld:28.1, sa:2956, vf:53.3, rho:0.33 },
+  "DMTA|TMT":      { name:"T3_TRZN_CH3-L2_BENZ_CHO_OMe_H-HCB_A-AA", n:90, sg:"P6", cell:"a = b = 21.96 Å, c = 4.99 Å, γ = 120°", comp:"C42H36N6O6", kb:4.3, opt:"MACE-MP-0-D3", c0:5.12, c_opt:4.99, lcd:13.7, pld:12.9, sa:2229, vf:25.3, rho:0.57 },
+  "DMTA|TPBH":     { name:"T3_TPBZ_CONHNH2_H_H_H_H_H-L2_BENZ_CHO_OMe_H-HCB_A-AA", n:174, sg:"P6", cell:"a = b = 44.60 Å, c = 4.98 Å, γ = 120°", comp:"C84H66N12O12", kb:8.0, opt:"MACE-MP-0-D3", c0:5.12, c_opt:4.98, lcd:36.6, pld:36.3, sa:3065, vf:61.1, rho:0.28 },
+  "IDH|TFPE":      { name:"CUSTOM_TFPE_IDH-SQL_A-AA", n:180, sg:"P2_12_12", cell:"a = 24.30 Å, b = 35.84 Å, c = 5.22 Å", comp:"C92H64N16O8", kb:8.3, opt:"MACE-MP-0-D3", c0:5.4, c_opt:5.22, lcd:8.5, pld:7.6, sa:3010, vf:23.9, rho:0.56, src:"custom" },
+  "IDH|TFPy":      { name:"CUSTOM_TFPy_IDH-HCB_A-AA", n:148, sg:"P1", cell:"a = 37.70 Å, b = 36.51 Å, c = 4.01 Å, γ = 56°", comp:"C76H52N14O6", kb:6.9, opt:"MACE-MP-0-D3", c0:4.2, c_opt:4.01, lcd:15.9, pld:15.4, sa:2614, vf:45.3, rho:0.45, src:"custom" },
+  "PDAN|TFB":      { name:"T3_BENZ_CHO-L2_BENZ_CH2CN_H-HCB_A-AA", n:78, sg:"P6/m", cell:"a = b = 23.05 Å, c = 3.59 Å, γ = 120°", comp:"C48H24N6", kb:3.8, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:14.7, pld:14.4, sa:1558, vf:27.0, rho:0.69 },
+  "PDAN|TFPA":     { name:"T3_TPAM_CHO-L2_BENZ_CH2CN_H-HCB_A-AA", n:122, sg:"P6", cell:"a = b = 32.25 Å, c = 4.58 Å, γ = 120°", comp:"C72H42N8", kb:5.7, opt:"MACE-MP-0-D3", c0:4.72, c_opt:4.58, lcd:24.6, pld:24.2, sa:2574, vf:46.8, rho:0.41 },
+  "PDAN|TFPB":     { name:"T3_TPBZ_CHO-L2_BENZ_CH2CN_H-HCB_A-AA", n:138, sg:"P6/m", cell:"a = b = 38.05 Å, c = 3.59 Å, γ = 120°", comp:"C84H48N6", kb:6.4, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:29.3, pld:29.1, sa:2157, vf:52.3, rho:0.42 },
+  "PDAN|TFPP":     { name:"S4_PHPR_CHO-L2_BENZ_CH2CN_H-SQL_A-AA", n:228, sg:"P2", cell:"a = b = 36.31 Å, c = 5.38 Å, γ = 90°", comp:"C136H76N16", kb:10.4, opt:"MACE-MP-0-D3", c0:5.42, c_opt:5.38, lcd:15.1, pld:14.3, sa:3021, vf:34.1, rho:0.45 },
+  "PDAN|TFPT":     { name:"T3_TPTZ_CHO-L2_BENZ_CH2CN_H-HCB_A-AA", n:132, sg:"P6/m", cell:"a = b = 37.56 Å, c = 3.59 Å, γ = 120°", comp:"C78H42N12", kb:6.2, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:28.6, pld:28.5, sa:2109, vf:51.8, rho:0.43 },
+  "PDA|TAPA":      { name:"T3_TPAM_NH2-L2_BENZ_CHO_H-HCB_A-AA", n:110, sg:"P6", cell:"a = b = 31.94 Å, c = 4.59 Å, γ = 120°", comp:"C60H42N8", kb:5.2, opt:"MACE-MP-0-D3", c0:4.72, c_opt:4.59, lcd:25.0, pld:24.6, sa:2961, vf:50.8, rho:0.36 },
+  "PDA|TAPB":      { name:"T3_TPBZ_NH2-L2_BENZ_CHO_H-HCB_A-AA", n:126, sg:"P6/m", cell:"a = b = 37.35 Å, c = 3.60 Å, γ = 120°", comp:"C72H48N6", kb:5.9, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:30.0, pld:29.8, sa:2315, vf:54.6, rho:0.38 },
+  "PDA|TAPP":      { name:"S4_PHPR_NH2-L2_BENZ_CHO_H-SQL_A-AA", n:212, sg:"P2", cell:"a = b = 35.72 Å, c = 5.35 Å, γ = 90°", comp:"C120H76N16", kb:9.7, opt:"MACE-MP-0-D3", c0:5.42, c_opt:5.35, lcd:15.0, pld:14.3, sa:3167, vf:36.4, rho:0.42 },
+  "PDA|TAPT":      { name:"T3_TPTZ_NH2-L2_BENZ_CHO_H-HCB_A-AA", n:120, sg:"P6/m", cell:"a = b = 36.80 Å, c = 3.59 Å, γ = 120°", comp:"C66H42N12", kb:5.7, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:29.6, pld:29.5, sa:2258, vf:54.1, rho:0.4 },
+  "PDA|TMT":       { name:"T3_TRZN_CH3-L2_BENZ_CHO_H-HCB_A-AA", n:66, sg:"P6/m", cell:"a = b = 22.37 Å, c = 3.60 Å, γ = 120°", comp:"C36H24N6", kb:3.3, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:15.6, pld:15.3, sa:2121, vf:32.8, rho:0.58 },
+  "PDA|TPBH":      { name:"T3_TPBZ_CONHNH2_H_H_H_H_H-L2_BENZ_CHO_H_H-HCB_A-AA", n:150, sg:"P6/m", cell:"a = b = 44.76 Å, c = 3.58 Å, γ = 120°", comp:"C78H54N12O6", kb:7.0, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.58, lcd:37.5, pld:37.3, sa:2350, vf:61.2, rho:0.34 },
+  "PDH26|TFPE":    { name:"CUSTOM_TFPE_PDH26-SQL_A-AA", n:176, sg:"P2", cell:"a = 24.20 Å, b = 35.49 Å, c = 5.16 Å", comp:"C88H60N20O8", kb:8.1, opt:"MACE-MP-0-D3", c0:5.4, c_opt:5.16, lcd:8.5, pld:7.6, sa:2931, vf:24.0, rho:0.57, src:"custom" },
+  "PDH26|TFPy":    { name:"CUSTOM_TFPy_PDH26-HCB_A-AA", n:145, sg:"P1", cell:"a = 37.36 Å, b = 36.24 Å, c = 4.07 Å, γ = 57°", comp:"C73H49N17O6", kb:6.7, opt:"MACE-MP-0-D3", c0:4.2, c_opt:4.07, lcd:15.3, pld:14.9, sa:2687, vf:44.2, rho:0.46, src:"custom" },
+  "PDH26|Tp":      { name:"CUSTOM_Tp_PDH26-HCB_A-AA", n:93, sg:"P1", cell:"a = 23.72 Å, b = 23.29 Å, c = 3.86 Å, α = 89°, γ = 60°", comp:"C39H27N15O12", kb:4.5, opt:"MACE-MP-0-D3", c0:4.2, c_opt:3.86, lcd:7.5, pld:7.0, sa:1997, vf:17.3, rho:0.8, src:"custom" },
+  "Pa1|TFB":       { name:"T3_BENZ_CHO-L2_BENZ_NH2_H-HCB_A-AA", n:66, sg:"P6/m", cell:"a = b = 22.33 Å, c = 3.59 Å, γ = 120°", comp:"C36H24N6", kb:3.3, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:15.8, pld:15.5, sa:2095, vf:32.5, rho:0.58 },
+  "Pa1|TFPA":      { name:"T3_TPAM_CHO-L2_BENZ_NH2_H-HCB_A-AA", n:110, sg:"P6", cell:"a = b = 31.75 Å, c = 4.56 Å, γ = 120°", comp:"C60H42N8", kb:5.2, opt:"MACE-MP-0-D3", c0:4.72, c_opt:4.56, lcd:25.2, pld:24.8, sa:2933, vf:50.6, rho:0.37 },
+  "Pa1|TFPB":      { name:"T3_TPBZ_CHO-L2_BENZ_NH2_H-HCB_A-AA", n:126, sg:"P6/m", cell:"a = b = 37.05 Å, c = 3.60 Å, γ = 120°", comp:"C72H48N6", kb:5.9, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:30.4, pld:30.2, sa:2320, vf:54.0, rho:0.39 },
+  "Pa1|TFPP":      { name:"S4_PHPR_CHO-L2_BENZ_NH2_H-SQL_A-AA", n:212, sg:"P2", cell:"a = b = 35.88 Å, c = 5.39 Å, γ = 90°", comp:"C120H76N16", kb:9.7, opt:"MACE-MP-0-D3", c0:5.42, c_opt:5.39, lcd:17.5, pld:16.8, sa:2987, vf:40.2, rho:0.42 },
+  "Pa1|TFPT":      { name:"T3_TPTZ_CHO-L2_BENZ_NH2_H-HCB_A-AA", n:120, sg:"P6/m", cell:"a = b = 36.73 Å, c = 3.59 Å, γ = 120°", comp:"C66H42N12", kb:5.7, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:30.1, pld:29.9, sa:2271, vf:53.8, rho:0.4 },
+  "Pa1|Tp":        { name:"T3_BENZ_CHO_OH-L2_BENZ_NH2_H-HCB_A-AA", n:72, sg:"P6/m", cell:"a = b = 22.34 Å, c = 3.58 Å, γ = 120°", comp:"C36H24N6O6", kb:3.5, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.58, lcd:15.7, pld:15.4, sa:1661, vf:31.6, rho:0.68 },
+  "Pa2Br|TFB":     { name:"T3_BENZ_CHO_H-L2_BENZ_NH2_Br_H-HCB_A-AA", n:66, sg:"P6/m", cell:"a = b = 22.46 Å, c = 3.60 Å, γ = 120°", comp:"C36H18Br6N6", kb:3.3, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:13.1, pld:12.7, sa:1197, vf:22.5, rho:1.07 },
+  "Pa2Br|TFPA":    { name:"T3_TPAM_CHO_H_H-L2_BENZ_NH2_Br_H-HCB_A-AA", n:110, sg:"P6", cell:"a = b = 31.65 Å, c = 4.62 Å, γ = 120°", comp:"C60H36Br6N8", kb:5.2, opt:"MACE-MP-0-D3", c0:4.72, c_opt:4.62, lcd:22.3, pld:22.0, sa:2017, vf:45.9, rho:0.56 },
+  "Pa2Br|TFPB":    { name:"T3_TPBZ_CHO_H_H_H_H_H-L2_BENZ_NH2_Br_H-HCB_A-AA", n:126, sg:"P6/m", cell:"a = b = 37.15 Å, c = 3.60 Å, γ = 120°", comp:"C72H42Br6N6", kb:5.9, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:27.2, pld:27.1, sa:1639, vf:50.3, rho:0.57 },
+  "Pa2Br|TFPP":    { name:"S4_PHPR_CHO_H_H_H_H_H_H-L2_BENZ_NH2_Br_H-SQL_A-AA", n:212, sg:"P2", cell:"a = b = 35.90 Å, c = 5.38 Å, γ = 90°", comp:"C120H68Br8N16", kb:9.7, opt:"MACE-MP-0-D3", c0:5.42, c_opt:5.38, lcd:17.3, pld:16.6, sa:2109, vf:36.1, rho:0.57 },
+  "Pa2Br|TFPT":    { name:"T3_TPTZ_CHO_H_H_H_H-L2_BENZ_NH2_Br_H-HCB_A-AA", n:120, sg:"P6/m", cell:"a = b = 36.99 Å, c = 3.60 Å, γ = 120°", comp:"C66H36Br6N12", kb:5.7, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:27.2, pld:27.0, sa:1621, vf:50.4, rho:0.57 },
+  "Pa2Br|Tp":      { name:"T3_BENZ_CHO_OH-L2_BENZ_NH2_Br_H-HCB_A-AA", n:72, sg:"P6/m", cell:"a = b = 22.46 Å, c = 3.59 Å, γ = 120°", comp:"C36H18Br6N6O6", kb:3.6, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:13.1, pld:12.8, sa:1000, vf:22.5, rho:1.17 },
+  "Pa2COOH|TFB":   { name:"T3_BENZ_CHO_H-L2_BENZ_NH2_COOH_H-HCB_A-AA", n:84, sg:"P6", cell:"a = b = 22.38 Å, c = 4.40 Å, γ = 120°", comp:"C42H24N6O12", kb:4.1, opt:"MACE-MP-0-D3", c0:4.68, c_opt:4.4, lcd:13.4, pld:12.8, sa:1858, vf:23.8, rho:0.7 },
+  "Pa2COOH|TFPA":  { name:"T3_TPAM_CHO_H_H-L2_BENZ_NH2_COOH_H-HCB_A-AA", n:128, sg:"P6", cell:"a = b = 31.90 Å, c = 4.63 Å, γ = 120°", comp:"C66H42N8O12", kb:6.0, opt:"MACE-MP-0-D3", c0:4.72, c_opt:4.63, lcd:22.5, pld:22.2, sa:2370, vf:45.8, rho:0.46 },
+  "Pa2COOH|TFPB":  { name:"T3_TPBZ_CHO_H_H_H_H_H-L2_BENZ_NH2_COOH_H-HCB_A-AA", n:144, sg:"P6", cell:"a = b = 37.10 Å, c = 4.53 Å, γ = 120°", comp:"C78H48N6O12", kb:6.7, opt:"MACE-MP-0-D3", c0:4.68, c_opt:4.53, lcd:27.3, pld:27.0, sa:2540, vf:51.8, rho:0.39 },
+  "Pa2COOH|TFPP":  { name:"S4_PHPR_CHO_H_H_H_H_H_H-L2_BENZ_NH2_COOH_H-SQL_A-AA", n:236, sg:"P2", cell:"a = b = 35.85 Å, c = 5.38 Å, γ = 90°", comp:"C128H76N16O16", kb:10.8, opt:"MACE-MP-0-D3", c0:5.42, c_opt:5.38, lcd:16.8, pld:16.3, sa:2408, vf:34.8, rho:0.5 },
+  "Pa2COOH|TFPT":  { name:"T3_TPTZ_CHO_H_H_H_H-L2_BENZ_NH2_COOH_H-HCB_A-AA", n:138, sg:"P6", cell:"a = b = 36.66 Å, c = 4.51 Å, γ = 120°", comp:"C72H42N12O12", kb:6.5, opt:"MACE-MP-0-D3", c0:4.68, c_opt:4.51, lcd:27.2, pld:26.8, sa:2428, vf:51.2, rho:0.4 },
+  "Pa2COOH|Tp":    { name:"T3_BENZ_CHO_OH-L2_BENZ_NH2_COOH_H-HCB_A-AA", n:90, sg:"P6", cell:"a = b = 22.42 Å, c = 4.46 Å, γ = 120°", comp:"C42H24N6O18", kb:4.3, opt:"MACE-MP-0-D3", c0:4.68, c_opt:4.46, lcd:13.3, pld:12.7, sa:1589, vf:23.6, rho:0.77 },
+  "Pa2OH|Tp":      { name:"T3_BENZ_CHO_OH-L2_BENZ_NH2_OH_H-HCB_A-AA", n:78, sg:"P6/m", cell:"a = b = 22.59 Å, c = 3.40 Å, γ = 120°", comp:"C36H24N6O12", kb:3.8, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.4, lcd:14.9, pld:14.6, sa:1370, vf:28.9, rho:0.81 },
+  "PzDA|TAPA":     { name:"T3_TPAM_NH2-L2_PRZN_CHO_H-HCB_A-AA", n:104, sg:"P6", cell:"a = b = 31.94 Å, c = 4.61 Å, γ = 120°", comp:"C54H36N14", kb:4.9, opt:"MACE-MP-0-D3", c0:4.72, c_opt:4.61, lcd:25.1, pld:24.7, sa:3017, vf:51.9, rho:0.36 },
+  "PzDA|TAPB":     { name:"T3_TPBZ_NH2-L2_PRZN_CHO_H-HCB_A-AA", n:120, sg:"P6/m", cell:"a = b = 37.33 Å, c = 3.60 Å, γ = 120°", comp:"C66H42N12", kb:5.7, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.6, lcd:30.0, pld:29.9, sa:2362, vf:55.1, rho:0.38 },
+  "PzDA|TAPP":     { name:"S4_PHPR_NH2-L2_PRZN_CHO_H-SQL_A-AA", n:204, sg:"P2", cell:"a = b = 35.86 Å, c = 5.36 Å, γ = 90°", comp:"C112H68N24", kb:9.3, opt:"MACE-MP-0-D3", c0:5.42, c_opt:5.36, lcd:15.2, pld:14.5, sa:3226, vf:37.5, rho:0.42 },
+  "PzDA|TAPT":     { name:"T3_TPTZ_NH2-L2_PRZN_CHO_H-HCB_A-AA", n:114, sg:"P6/m", cell:"a = b = 36.82 Å, c = 3.59 Å, γ = 120°", comp:"C60H36N18", kb:5.4, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:29.7, pld:29.5, sa:2313, vf:54.7, rho:0.4 },
+  "PzDA|TMT":      { name:"T3_TRZN_CH3-L2_PRZN_CHO_H-HCB_A-AA", n:60, sg:"P6/m", cell:"a = b = 22.17 Å, c = 3.59 Å, γ = 120°", comp:"C30H18N12", kb:3.0, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:15.1, pld:14.8, sa:2126, vf:33.7, rho:0.59 },
+  "PzDA|TPBH":     { name:"T3_TPBZ_CONHNH2_H_H_H_H_H-L2_PRZN_CHO_H-HCB_A-AA", n:144, sg:"P6/m", cell:"a = b = 44.73 Å, c = 3.58 Å, γ = 120°", comp:"C72H48N18O6", kb:6.7, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.58, lcd:37.6, pld:37.4, sa:2387, vf:61.5, rho:0.34 },
+  "TAPA|TT":       { name:"T3_TPAM_NH2-L2_TTPH_CHO_H-HCB_A-AA", n:110, sg:"P6", cell:"a = b = 34.83 Å, c = 4.61 Å, γ = 120°", comp:"C60H36N8S6", kb:5.2, opt:"MACE-MP-0-D3", c0:4.72, c_opt:4.61, lcd:27.8, pld:27.5, sa:2747, vf:54.3, rho:0.36 },
+  "TAPB|TT":       { name:"T3_TPBZ_NH2-L2_TTPH_CHO_H-HCB_A-AA", n:126, sg:"P6/m", cell:"a = b = 40.21 Å, c = 3.59 Å, γ = 120°", comp:"C72H42N6S6", kb:5.9, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:32.9, pld:32.7, sa:2153, vf:57.6, rho:0.39 },
+  "TAPP|TT":       { name:"S4_PHPR_NH2-L2_TTPH_CHO_H-SQL_A-AA", n:212, sg:"P2", cell:"a = b = 38.85 Å, c = 5.40 Å, γ = 90°", comp:"C120H68N16S8", kb:9.7, opt:"MACE-MP-0-D3", c0:5.42, c_opt:5.4, lcd:15.9, pld:15.2, sa:3555, vf:38.1, rho:0.41 },
+  "TAPT|TT":       { name:"T3_TPTZ_NH2-L2_TTPH_CHO_H-HCB_A-AA", n:120, sg:"P6/m", cell:"a = b = 39.69 Å, c = 3.59 Å, γ = 120°", comp:"C66H36N12S6", kb:5.7, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:32.5, pld:32.4, sa:2114, vf:57.1, rho:0.4 },
+  "TDH|TFB":       { name:"T3_BENZ_CHO_H-L2_BENZ_CONHNH2_H_H-HCB_A-AA", n:90, sg:"P6/m", cell:"a = b = 30.09 Å, c = 3.59 Å, γ = 120°", comp:"C42H30N12O6", kb:4.3, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:23.0, pld:22.8, sa:2234, vf:46.5, rho:0.47 },
+  "TDH|TFPA":      { name:"T3_TPAM_CHO_H_H-L2_BENZ_CONHNH2_H_H-HCB_A-AA", n:134, sg:"P6", cell:"a = b = 39.19 Å, c = 4.62 Å, γ = 120°", comp:"C66H48N14O6", kb:6.3, opt:"MACE-MP-0-D3", c0:4.72, c_opt:4.62, lcd:32.3, pld:32.0, sa:3069, vf:59.0, rho:0.31 },
+  "TDH|TFPB":      { name:"T3_TPBZ_CHO_H_H_H_H_H-L2_BENZ_CONHNH2_H_H-HCB_A-AA", n:150, sg:"P6/m", cell:"a = b = 44.58 Å, c = 3.58 Å, γ = 120°", comp:"C78H54N12O6", kb:7.0, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.58, lcd:37.5, pld:37.4, sa:2358, vf:60.8, rho:0.34 },
+  "TDH|TFPP":      { name:"S4_PHPR_CHO_H_H_H_H_H_H-L2_BENZ_CONHNH2_H_H-SQL_A-AA", n:244, sg:"P2", cell:"a = b = 42.57 Å, c = 5.38 Å, γ = 90°", comp:"C128H84N24O8", kb:11.1, opt:"MACE-MP-0-D3", c0:5.42, c_opt:5.38, lcd:17.5, pld:16.9, sa:3863, vf:43.6, rho:0.36 },
+  "TDH|TFPT":      { name:"T3_TPTZ_CHO_H_H_H_H-L2_BENZ_CONHNH2_H_H-HCB_A-AA", n:144, sg:"P6/m", cell:"a = b = 44.34 Å, c = 3.58 Å, γ = 120°", comp:"C72H48N18O6", kb:6.7, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.58, lcd:37.2, pld:37.1, sa:2347, vf:60.8, rho:0.34 },
+  "TDH|Tp":        { name:"T3_BENZ_CHO_OH-L2_BENZ_CONHNH2_H_H-HCB_A-AA", n:96, sg:"P6/m", cell:"a = b = 30.14 Å, c = 3.58 Å, γ = 120°", comp:"C42H30N12O12", kb:4.6, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.58, lcd:23.1, pld:22.9, sa:1917, vf:46.3, rho:0.53 },
+  "TMT|TT":        { name:"T3_TRZN_CH3-L2_TTPH_CHO_H-HCB_A-AA", n:66, sg:"P6/m", cell:"a = b = 25.31 Å, c = 3.59 Å, γ = 120°", comp:"C36H18N6S6", kb:3.3, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.59, lcd:18.5, pld:18.2, sa:1903, vf:39.2, rho:0.61 },
+  "TPBH|TT":       { name:"T3_TPBZ_CONHNH2_H_H_H_H_H-L2_TTPH_CHO_H-HCB_A-AA", n:150, sg:"P6/m", cell:"a = b = 47.65 Å, c = 3.58 Å, γ = 120°", comp:"C78H48N12O6S6", kb:7.0, opt:"MACE-MP-0-D3", c0:3.6, c_opt:3.58, lcd:40.4, pld:40.2, sa:2219, vf:63.4, rho:0.34 }
 };
 
-/* 建不出来的组合：这 12 组两边的构建块都在，但 pyCOFBuilder 没能给出
+/* 建不出来的组合：这 17 组两边的构建块都在，但 pyCOFBuilder 没能给出
  * 与反应台产物一致的框架。界面上会标「建不出来」并说明原因，不显示下载。
- * why: geom = 原子重叠建不出来 / linker = 连接子没闭环
- * d = 重叠距离或「框架/产物原子数」 */
+ * why: geom = 原子重叠建不出来 / linker = 连接子没闭环 */
 const PCBC_FAIL = {
-  'BTCA|DAN':     { why:'geom', n:null, exp:104, d:'0.27 Å', link:'imine' },
-  'BTCA|PDAN':    { why:'geom', n:null, exp:96, d:'0.59 Å', link:'cyanovinyl' },
-  'BTCA|Pa2OH':   { why:'linker', n:88, exp:64, d:'88/64', link:'benzoxazole' },
-  'BTT|Pa2OH':    { why:'linker', n:90, exp:72, d:'90/72', link:'benzoxazole' },
-  'DAN|TFPP':     { why:'geom', n:null, exp:236, d:'0.74 Å', link:'imine' },
-  'DHTA|TMT':     { why:'geom', n:null, exp:72, d:'0.79 Å', link:'knoevenagel' },
-  'PDAN|Tp':      { why:'geom', n:null, exp:84, d:'0.28 Å', link:'cyanovinyl' },
-  'Pa2OH|TFB':    { why:'linker', n:72, exp:54, d:'72/54', link:'benzoxazole' },
-  'Pa2OH|TFPA':   { why:'linker', n:116, exp:98, d:'116/98', link:'benzoxazole' },
-  'Pa2OH|TFPB':   { why:'geom', n:null, exp:114, d:'0.75 Å', link:'benzoxazole' },
-  'Pa2OH|TFPP':   { why:'linker', n:220, exp:196, d:'220/196', link:'benzoxazole' },
-  'Pa2OH|TFPT':   { why:'geom', n:null, exp:108, d:'0.75 Å', link:'benzoxazole' }
+  "BPAN|Tp":       { why:"geom", n:null, exp:114, d:"0.28 Å", link:"cyanovinyl" },
+  "BTCA|DAN":      { why:"geom", n:null, exp:104, d:"0.27 Å", link:"imine" },
+  "BTCA|PDAN":     { why:"geom", n:null, exp:96, d:"0.59 Å", link:"cyanovinyl" },
+  "BTCA|Pa2Br":    { why:"geom", n:null, exp:80, d:"0.61 Å", link:"imine" },
+  "BTCA|Pa2COOH":  { why:"geom", n:null, exp:104, d:"0.50 Å", link:"imine" },
+  "BTCA|Pa2OH":    { why:"linker", n:88, exp:64, d:"88/64", link:"benzoxazole" },
+  "BTT|Pa2OH":     { why:"linker", n:90, exp:72, d:"90/72", link:"benzoxazole" },
+  "DABDT|TFPB":    { why:"geom", n:null, exp:132, d:"0.75 Å", link:"imine" },
+  "DABDT|TFPT":    { why:"geom", n:null, exp:126, d:"0.75 Å", link:"imine" },
+  "DAN|TFPP":      { why:"geom", n:null, exp:236, d:"0.74 Å", link:"imine" },
+  "DHTA|TMT":      { why:"geom", n:null, exp:72, d:"0.79 Å", link:"knoevenagel" },
+  "PDAN|Tp":       { why:"geom", n:null, exp:84, d:"0.28 Å", link:"cyanovinyl" },
+  "Pa2OH|TFB":     { why:"linker", n:72, exp:54, d:"72/54", link:"benzoxazole" },
+  "Pa2OH|TFPA":    { why:"linker", n:116, exp:98, d:"116/98", link:"benzoxazole" },
+  "Pa2OH|TFPB":    { why:"geom", n:null, exp:114, d:"0.75 Å", link:"benzoxazole" },
+  "Pa2OH|TFPP":    { why:"linker", n:220, exp:196, d:"220/196", link:"benzoxazole" },
+  "Pa2OH|TFPT":    { why:"geom", n:null, exp:108, d:"0.75 Å", link:"benzoxazole" }
 };
 
 /* ============================================================
- * 文献配对（2021–2026，213 篇中 44 组真实成对的单体组合，共 111 条引用）
+ * 文献配对（2021–2026，共 74 组真实成对的单体组合、150 条引用）
  * 来源：COF_全量文献_2021-2026.xlsx 的「COF文献」表
  * 键 = 两个单体 id 排序后用 | 连接
  * 值 = [第一作者, 期刊, 年份, DOI, 文献内 COF 代号, 置信度]
@@ -2140,6 +2557,24 @@ const LIT_PAIRS = {
   'PDA|TAA': [
     ['Wang, C.', 'Chem. Eur. J.', '2018', '10.1002/chem.201705405', 'COF-DL229', '高'],
   ],
+  'DETH|DTFP': [
+    ['Chen, Z.', 'Nat. Commun.', '2023', '10.1038/s41467-023-36710-x', 'DTFP-DETH（2-OH 梯度系列）', '高'],
+  ],
+  'DETH|Tp': [
+    ['Chen, Z.', 'Nat. Commun.', '2023', '10.1038/s41467-023-36710-x', 'Tp-DETH（3-OH 梯度对照）', '高'],
+  ],
+  'DBTB|DETH': [
+    ['Li, X.-T.', 'Nat. Commun.', '2024', '10.1038/s41467-024-52788-3', 'DBTB-DETH-COF（超声 1 h 光致变色）', '高'],
+  ],
+  'DABTz|Tp': [
+    ['Wang, L.', 'Angew. Chem. Int. Ed.', '2025', '10.1002/anie.202518097', 'TpBa COF（AIRT 限制扭转）', '高'],
+  ],
+  'BTPA|DBTH': [
+    ['Xie, Y.', 'Nat. Commun.', '2024', '10.1038/s41467-024-46942-0', 'BTPA-DBTH（ACOF-1 吡啶-腙键）', '高'],
+  ],
+  'CHDA|TFPE': [
+    ['Yang, M.', 'J. Am. Chem. Soc.', '2023', '10.1021/jacs.3c03614', 'TPE-CHDA 饱和阻断共轭 COF（57% PLQY）', '高'],
+  ],
 };
 
 /* ==========================================================================
@@ -2294,7 +2729,7 @@ const LIGANDS = [
     ev:'常作为 Ln 配位聚合物的三连接节点；第四个羧基提供后修饰位点',
     why:'把 2,6-PDA 的三齿口袋保留下来，再在 4-位挂一个羧基——等于"能敏化 + 能接东西"二合一。'
       + '代价是 4-位羧基也参与配位时会打乱三齿构型，实际结构要按 XRD 定。',
-    monos:['TFPy','TAPPy','DCTMP'], tags:['三齿 + 悬挂位点','可后修饰'],
+    monos:['TFPy','TAPPy','DCTMP','BTPA','TpyCHO'], tags:['三齿 + 悬挂位点','可后修饰'],
     refs:[],
   },
   {
@@ -2348,7 +2783,7 @@ const LIGANDS = [
     why:'三重态位置对 Tb 几乎是量身定做，对 Eu 偏"传能不足"——所以纯 Eu-BTC 常要 Tb 做桥（Tb→Eu 能量接力）。'
       + '这也是为什么很多 Ln-MOF 文献里 Eu/Tb 混掺比纯相更亮。',
     caveat:'ΔE(Eu) ≈ 7 600 cm⁻¹ 偏大，纯 Eu 体系亮度往往不如纯 Tb。',
-    monos:['TFB','BTH','Tp','HTPB'], tags:['三重态 24 876','Tb 优选','混掺更亮'],
+    monos:['TFB','BTH','Tp','HTPB','DTFP'], tags:['三重态 24 876','Tb 优选','混掺更亮'],
     refs:[
       { t:'Ratiometric photoluminescent sensing of 2,6-pyridinedicarboxylic acid using bimetallic MOF nanorods', j:'RSC Adv. 2025', doi:'10.1039/d5ra05531b' },
     ],
@@ -2364,7 +2799,7 @@ const LIGANDS = [
     why:'共轭只有一层苯环，吸收边约 310 nm，吸光能力有限；更关键的是羧基桥联让 Ln 周围常留水，'
       + 'O–H 淬灭吃掉大部分能量。要提亮通常得加 phen 或 β-二酮做第二配体。',
     caveat:'"能做出 Ln-MOF"不等于"能敏化"，这个分子是典型例子。',
-    monos:['PDA','DHTA','Pa1','Pa2COOH','DHTP'], tags:['基础连接体','需第二配体'],
+    monos:['PDA','DHTA','Pa1','Pa2COOH','DHTP','TDH'], tags:['基础连接体','需第二配体'],
     refs:[],
   },
   {
@@ -2376,7 +2811,7 @@ const LIGANDS = [
     sens:{ Eu:'中', Tb:'中', Sm:'—', Dy:'—' },
     ev:'共轭延长后吸收红移，是增大孔径与提高吸光截面的常用折中',
     why:'两个苯环靠单键相连，扭转角决定共轭程度——也就是三重态位置。这个"可调"既是优点也是不确定源。',
-    monos:['BPDA','BD','BPAN'], tags:['共轭可调','大孔'],
+    monos:['BPDA','BD','BPAN','BD2COOH','BPDH'], tags:['共轭可调','大孔'],
     refs:[],
   },
   {
@@ -2429,7 +2864,7 @@ const LIGANDS = [
     why:'平面刚性、两个 N 夹角正好 60°，一口咬住 Ln 且把剩余配位水挤走。它自己吸光一般，'
       + '但"协同配体"这个角色极强：TTA-Eu-phen 是红光材料的标准三元组合。',
     caveat:'三重态对 Tb 偏近（ΔE 1 681 cm⁻¹），Tb 体系有回传风险。',
-    monos:['PhenDA'], tags:['协同配体','挤水','红光三元体系'],
+    monos:['PhenDA','DAPhen38'], tags:['协同配体','挤水','红光三元体系'],
     refs:[
       { t:'Features of luminescent properties of alginate aerogels with rare earth elements', j:'Gels 2022, 8, 617', doi:'10.3390/gels8100617' },
     ],
@@ -2443,7 +2878,7 @@ const LIGANDS = [
     sens:{ Eu:'中', Tb:'中', Sm:'—', Dy:'—' },
     ev:'常与 β-二酮组成 Eu(bpy)(dik)₃ 型三元配合物',
     why:'比 phen 少一个稠环，刚性差一些、三重态略低；优点是便宜、溶解性好、位阻小。',
-    monos:['Bpy','BPyDA','BpyDA','BpyDH'], tags:['便宜','三元配合物'],
+    monos:['Bpy','BPyDA','BpyDA','BpyDH','Bpy66DA'], tags:['便宜','三元配合物'],
     refs:[],
   },
   {
