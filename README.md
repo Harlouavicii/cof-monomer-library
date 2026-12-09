@@ -41,6 +41,23 @@ python3 -m http.server 8821 --bind 127.0.0.1
 
 ## 数据来源与开源致谢
 
-- 化合物检索与标识符核对参考 [PubChem](https://pubchem.ncbi.nlm.nih.gov/)（[引用规范](https://pubchem.ncbi.nlm.nih.gov/docs/citation-guidelines) · [PUG-REST 服务条款](https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest)）。
-- 3D 分子与晶体渲染引擎基于 `3Dmol.js v2.5.4`（BSD-3-Clause 开源协议）。
+### 核心开源项目与科学计算库（直接用于构建与离线计算）
+- [3dmol/3Dmol.js](https://github.com/3dmol/3Dmol.js)（`v2.5.4`，BSD-3-Clause）：网页端按需懒加载的离线 3D 分子与晶体孔道渲染引擎（`3Dmol-min.js`）。
+- [lipelopesoliveira/pyCOFBuilder](https://github.com/lipelopesoliveira/pyCOFBuilder)：2D/3D COF 晶体骨架自动化拼接与构建块映射（`build_cof.py`、`cif.js`）。
+- [ACEsuit/mace](https://github.com/ACEsuit/mace) & [ACEsuit/mace-foundations](https://github.com/ACEsuit/mace-foundations)（`MACE-MP-0 medium`）、[pfnet-research/torch-dftd](https://github.com/pfnet-research/torch-dftd) 与 [ASE](https://gitlab.com/ase/ase)：用于 Google Colab T4 GPU 上全库 175 套 COF 周期骨架的 `MACE-MP-0 + D3` 全晶胞弛豫。
+- [rdkit/rdkit](https://github.com/rdkit/rdkit)（BSD-3-Clause）：离线批量校验 SMILES / 分子式并生成深浅双主题 2D 矢量结构图（`gen_mol_svg.py` → `mol-svg.js`）。
+- [materialsproject/pymatgen](https://github.com/materialsproject/pymatgen)（MIT）：用于预计算 Cu Kα 模拟 PXRD 衍射峰表（`gen_pxrd_js.py` → `pxrd.js`）及晶体结构校验。
+- [project-gemmi/gemmi](https://github.com/project-gemmi/gemmi)（MPL-2.0）：用于全库 CIF 晶体文件的解析与合法性双校验。
+- [scipy/scipy](https://github.com/scipy/scipy)（BSD-3-Clause）：用于周期三维格点 `cKDTree` 与球面探针采样计算理论孔隙指标（`LCD / PLD / SA / VF / ρ`）。
+
+### 功能设计与思路参考的 GitHub 项目
+- [bracerino/xrdlicious](https://github.com/bracerino/xrdlicious)：参考了 CIF 模拟 PXRD 与实测衍射谱叠图比对的交互思路。
+- [khanlatif001/RareEarthsLab](https://github.com/khanlatif001/RareEarthsLab)（MIT）：参考了稀土 4f–4f 特征发射峰指认与荧光光谱分析思路。
+- [tbpaolini/SpectraChroma](https://github.com/tbpaolini/SpectraChroma) & [colorjs/color-spectrum](https://github.com/colorjs/color-spectrum)：参考了发射光谱积分换算 CIE 1931 `(x, y)` 色度坐标与色度图可视化思路。
+- [danieleongari/CURATED-COFs](https://github.com/danieleongari/CURATED-COFs)（MIT）& [core-cof/CoRE-COF-Database](https://github.com/core-cof/CoRE-COF-Database)（MIT）：参考了实验 COF 数据库的文献核验规范与孔隙参数口径。
+
+### 化学数据库、标准与算力支持
+- [PubChem](https://pubchem.ncbi.nlm.nih.gov/)：化合物 CAS 号、分子式、SMILES 与 InChIKey 交叉核验（[引用规范](https://pubchem.ncbi.nlm.nih.gov/docs/citation-guidelines) · [PUG-REST 服务条款](https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest)）。
+- [CrossRef](https://www.crossref.org/) & [OpenAlex](https://openalex.org/)：文献元数据与 DOI 核验支持。
+- **CIE 1931 2° 标准观察者配色函数**（380–780 nm，5 nm 步长）与 **Google Colab**（GPU 弛豫算力环境）。
 - 详细字段规范、判据逻辑与扩库约定见 [说明-单体模块化设计.md](说明-单体模块化设计.md)。
