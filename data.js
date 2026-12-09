@@ -83,6 +83,146 @@ const LINKAGES = {
   imide:      { name: '酰亚胺',          need: ['ANHYDRIDE', 'NH2'],      cond: '150–200 °C 或咪唑/溶剂热',       stab: '很高（耐溶剂/耐酸）', cls: '酰亚胺类' }
 };
 
+/* FTIR 红外成键特征峰核对（12 类连接键全覆盖，单位 cm⁻¹） */
+const LINKAGE_FTIR = {
+  imine: {
+    vanish: [
+      { range:[1685,1710], label:'醛基 C=O', note:'原料端基 –CHO 应明显减弱或消失' },
+      { range:[2720,2850], label:'醛基 C–H', note:'2720/2820 双峰衰减辅助佐证醛耗尽' },
+      { range:[3300,3460], label:'伯胺 N–H', note:'–NH₂ 对称/不对称双峰应基本消失' }
+    ],
+    emerge: [
+      { range:[1610,1635], label:'亚胺 C=N', key:true, note:'成键核心判据：尖锐 –C=N– 伸缩峰（典型 ~1620 cm⁻¹）' },
+      { range:[1580,1605], label:'芳环 C=C', note:'共轭芳环骨架伸缩与亚胺峰比肩出现' }
+    ],
+    tip: '看到 ~1700 cm⁻¹ 醛基消失、~1620 cm⁻¹ 长出尖锐 C=N 峰，即可判定亚胺成功缩合。'
+  },
+  bke: {
+    vanish: [
+      { range:[1640,1700], label:'醛基 C=O', note:'三醛原料游离 C=O 显著减弱或消失' },
+      { range:[3300,3460], label:'伯胺 N–H', note:'伯胺双峰转为仲胺宽包或显著衰减' }
+    ],
+    emerge: [
+      { range:[1605,1630], label:'酮式 C=O', note:'邻羟基互变为酮式 C=O（略低于游离醛羰基）' },
+      { range:[1555,1595], label:'β-酮烯胺 C=C', key:true, note:'不可逆互变核心特征峰（典型 ~1575–1585 cm⁻¹ 强吸收）' },
+      { range:[1245,1295], label:'烯胺 C–N', key:true, note:'~1255–1285 cm⁻¹ 新生 C–N 伸缩确认 β-酮烯胺骨架' }
+    ],
+    tip: 'β-酮烯胺已不可逆互变为酮式+烯胺：看 ~1620 (C=O) + ~1580 (C=C 强峰) + ~1260 (C–N)，而非普通亚胺 C=N 与游离酚 O–H。'
+  },
+  benzoxazole: {
+    vanish: [
+      { range:[1685,1710], label:'醛基 C=O', note:'游离醛羰基完全消失' },
+      { range:[3300,3480], label:'邻氨基酚 N–H/O–H', note:'环化脱水后 –NH₂ 与酚 –OH 应一并消失' }
+    ],
+    emerge: [
+      { range:[1610,1635], label:'恶唑环 C=N', key:true, note:'苯并恶唑芳环共轭 C=N 特征吸收' },
+      { range:[1545,1575], label:'恶唑环骨架', note:'五元杂环面内伸缩振动' },
+      { range:[1045,1085], label:'环内 C–O–C', key:true, note:'恶唑关环特征醚键吸收（区分未闭环亚胺中间体）' }
+    ],
+    tip: '除了醛/胺峰消失，必须同时看到 –OH/–NH₂ 宽峰消失以及恶唑 C=N（~1620）+ C–O–C（~1060），才算真正闭环而非停在亚胺。'
+  },
+  hydrazone: {
+    vanish: [
+      { range:[1690,1712], label:'醛基 C=O', note:'~1700 cm⁻¹ 游离醛基尖峰应显著衰减或消失' },
+      { range:[2720,2850], label:'醛基 C–H', note:'2720/2820 醛 C–H 减弱可佐证端基耗尽' },
+      { range:[3290,3370], label:'酰肼 –NH₂', note:'酰肼末端对称/不对称 –NH₂ 尖峰应明显下降' }
+    ],
+    emerge: [
+      { range:[1655,1688], label:'酰肼 C=O', key:true, note:'酰胺 I 带 C=O 伸缩（典型 ~1665–1680 cm⁻¹，低于醛 C=O）' },
+      { range:[1605,1635], label:'腙键 C=N', key:true, note:'新生 –C=N–NH– 亚胺特征峰（典型 ~1615–1628 cm⁻¹）' },
+      { range:[3180,3290], label:'腙键 N–H', note:'缩合后形成的单峰仲酰胺 N–H 宽带' },
+      { range:[1240,1290], label:'酰胺 III / C–N', note:'C–N–N 耦合弯曲-伸缩带' }
+    ],
+    tip: '对 TFPy/TFPE + 2,6-PDH/IDH 腙键缩合：看 ~1700 cm⁻¹ 醛基明显消退，并在 1665（C=O）+ 1620 cm⁻¹（C=N）位置拉出清晰双峰。'
+  },
+  knoevenagel: {
+    vanish: [
+      { range:[1685,1710], label:'醛基 C=O', note:'醛基羰基伸缩应消失' }
+    ],
+    emerge: [
+      { range:[1620,1648], label:'反式乙烯基 C=C', key:true, note:'sp²-碳链新生反式 C=C 伸缩（常与芳环骨架部分重叠）' },
+      { range:[955,990], label:'trans-CH=CH 面外弯曲', key:true, note:'~970 cm⁻¹ 强尖峰，是确认反式乙烯基生成的黄金指纹峰' }
+    ],
+    tip: 'Knoevenagel 全共轭键除了看 ~1630 cm⁻¹ C=C，~970 cm⁻¹ 的 trans-CH=CH 面外弯曲峰往往更干脆、最好认。'
+  },
+  cyanovinyl: {
+    vanish: [
+      { range:[1685,1710], label:'醛基 C=O', note:'~1700 cm⁻¹ 醛基应衰减消失' }
+    ],
+    emerge: [
+      { range:[2210,2232], label:'共轭 –C≡N', key:true, note:'共轭乙烯基使 –C≡N 由未共轭 ~2250 cm⁻¹ 红移至 ~2220 cm⁻¹' },
+      { range:[1605,1635], label:'氰基乙烯基 C=C', key:true, note:'新生共轭 C=C 键伸缩吸收' }
+    ],
+    tip: '关键看腈基峰是否从 ~2250 红移到 ~2220 cm⁻¹，同时 ~1700 醛峰消失、~1620 C=C 长起。'
+  },
+  boronate: {
+    vanish: [
+      { range:[3200,3480], label:'B–OH / 酚 O–H', note:'硼酸与邻二酚 O–H 宽峰脱水后显著减弱' }
+    ],
+    emerge: [
+      { range:[1330,1385], label:'B–O 伸缩', key:true, note:'五元硼酸酯环极强 B–O 不对称伸缩（~1340–1370 cm⁻¹）' },
+      { range:[1235,1265], label:'C–O 伸缩', key:true, note:'芳香 C–O–B 耦合吸收（~1245 cm⁻¹）' },
+      { range:[1010,1045], label:'硼酸酯环呼吸', note:'~1025 cm⁻¹ 特征环振' }
+    ],
+    tip: '看 1350 (B–O) + 1245 cm⁻¹ (C–O) 强双峰并伴随 3300 cm⁻¹ 羟基宽峰消失；制样前务必真空干燥防空气吸水拆环。'
+  },
+  pae: {
+    vanish: [
+      { range:[3200,3500], label:'邻二酚 O–H', note:'羟基氢亲核取代消耗完毕后应消失' },
+      { range:[1465,1510], label:'芳基 C–F', note:'多氟单体强 C–F 伸缩峰明显衰减' }
+    ],
+    emerge: [
+      { range:[1240,1280], label:'二噁英 C–O–C (asym)', key:true, note:'聚芳醚特征芳醚键不对称伸缩（~1255 cm⁻¹ 强峰）' },
+      { range:[1005,1045], label:'二噁英 C–O–C (sym)', key:true, note:'~1020–1035 cm⁻¹ 对称芳醚 C–O–C 伸缩' }
+    ],
+    tip: '聚芳醚骨架重点看 ~1255 与 ~1025 cm⁻¹ 这一对 C–O–C 芳醚峰长出，同时邻二酚 –OH 与部分 C–F 明显减弱。'
+  },
+  boroxine: {
+    vanish: [
+      { range:[3200,3450], label:'硼酸 –B(OH)₂ O–H', note:'脱水自缩合后羟基宽峰应基本消失' }
+    ],
+    emerge: [
+      { range:[1340,1390], label:'B–O 伸缩', key:true, note:'六元 B₃O₃ 硼氧六环强 B–O 伸缩（~1375 cm⁻¹）' },
+      { range:[700,725], label:'B₃O₃ 面外弯曲', key:true, note:'~710 cm⁻¹ 硼氧六环特征环弯曲峰' }
+    ],
+    tip: '除了 O–H 宽峰消失与 ~1375 cm⁻¹ B–O 强吸收，~710 cm⁻¹ 尖峰是 B₃O₃ 硼氧六环成环的关键证据。'
+  },
+  triazine: {
+    vanish: [
+      { range:[2220,2245], label:'芳腈 –C≡N', key:true, note:'~2230 cm⁻¹ 尖锐腈基峰几乎完全消失是三聚完全的标志' }
+    ],
+    emerge: [
+      { range:[1505,1535], label:'三嗪环伸缩', key:true, note:'1,3,5-三嗪环经典强吸收（~1515 cm⁻¹）' },
+      { range:[1345,1375], label:'三嗪环呼吸', key:true, note:'与 ~1515 cm⁻¹ 成对出现的强吸收（~1355 cm⁻¹）' },
+      { range:[800,820], label:'三嗪面外弯曲', note:'~810 cm⁻¹ 环面外变形峰' }
+    ],
+    tip: 'CTF 离子热三聚判据极明确：~2230 cm⁻¹ 腈基彻底消失 + ~1515 / ~1355 cm⁻¹ 一对强峰长起来。'
+  },
+  sonogashira: {
+    vanish: [
+      { range:[3260,3315], label:'端炔 ≡C–H', note:'~3290 cm⁻¹ 尖锐端炔 C–H 伸缩应彻底消失' },
+      { range:[2100,2130], label:'端炔 C≡C', note:'低波数端炔 C≡C 消失' }
+    ],
+    emerge: [
+      { range:[2200,2235], label:'内炔 –C≡C–', key:true, note:'双芳基内炔对称性高，红外吸收较弱（推荐同时做拉曼 ~2215 cm⁻¹ 确证）' },
+      { range:[1580,1610], label:'芳环 C=C', note:'共轭二芳基炔芳环骨架' }
+    ],
+    tip: '偶联后重点看 ~3290 cm⁻¹ 端炔 ≡C–H 消失；内炔 –C≡C–（~2215 cm⁻¹）红外常常很弱，拿拉曼补一针最稳。'
+  },
+  imide: {
+    vanish: [
+      { range:[1840,1870], label:'酸酐 C=O', note:'五元酸酐高频特征羰基峰（~1855 cm⁻¹）完全消失' },
+      { range:[3300,3460], label:'伯胺 –NH₂', note:'伯胺双峰消失' }
+    ],
+    emerge: [
+      { range:[1770,1790], label:'酰亚胺 asym C=O', key:true, note:'~1778 cm⁻¹ 环状酰亚胺不对称羰基伸缩' },
+      { range:[1715,1735], label:'酰亚胺 sym C=O', key:true, note:'~1722 cm⁻¹ 强对称羰基伸缩，与 1778 组成双峰' },
+      { range:[1350,1385], label:'酰亚胺 C–N–C', key:true, note:'~1365 cm⁻¹ 环酰亚胺伸缩确认闭环' }
+    ],
+    tip: '酸酐高波数 ~1855 cm⁻¹ 消失，同时出现 ~1778 + ~1722 cm⁻¹ 经典酰亚胺双峰与 ~1365 cm⁻¹ C–N–C，即可确认聚酰亚胺闭环。'
+  }
+};
+
 /* 拓扑规则：两种角色的配位数组合 → 网络 */
 const TOPOLOGY = {
   '3-2': { net: 'hcb',   pore: '六边形孔', desc: '经典蜂窝网，最常见的 2D COF' },
@@ -2642,7 +2782,7 @@ const LIGANDS = [
     cn:'吡啶-2,5-二甲酸（异犬尿喹啉酸）', en:'pyridine-2,5-dicarboxylic acid (isocinchomeronic acid)',
     formula:'C₇H₅NO₄', cas:'100-26-5', smiles:'OC(=O)c1ccc(nc1)C(O)=O',
     donors:'N,O', dent:'双齿（N–O）', role:'骨架内置',
-    t1:null, t1note:'未见同口径三重态报道，需按 Gd³⁺ 磷光法自测',
+    t1:24390, t1note:'文献值 24 390 cm⁻¹（2,5-PDC 体系 77 K 磷光起始 410 nm；因质子化与晶格差异文献报道区间约 18 870–24 390 cm⁻¹）',
     sens:{ Eu:'中', Tb:'弱', Sm:'—', Dy:'—' },
     ev:'Eu³⁺ 均配物 Φ ≈ 21%（约为 2,6-PDA 的 1/2.6）；Stark 分裂与 2,6-PDA 明显不同，可作光谱指纹',
     why:'N 与 2-位羧基成五元螯合环，但 5-位羧基朝向环外、通常不参与配位（"闲置羧基"）。'
@@ -2651,6 +2791,7 @@ const LIGANDS = [
     monos:['PyDA'], tags:['双齿','闲置羧基可后修饰'],
     refs:[
       { t:'Luminescence properties of isomeric and tautomeric lanthanide pyridinedicarboxylates', j:'J. Alloys Compd. 2004, 380, 279', doi:'10.1016/j.jallcom.2004.03.049' },
+      { t:'Novel bimetallic lanthanide metal–organic frameworks (Ln-MOFs) for colour-tuning through energy-transfer between visible and near-infrared emitting Ln³⁺ ions', j:'J. Mater. Chem. C 2019, 7, 2751', doi:'10.1039/c8tc06445h' },
     ],
   },
   {
@@ -2667,6 +2808,7 @@ const LIGANDS = [
     tags:['双齿','光敏需避光','生物配体背景'],
     refs:[
       { t:'A combined spectroscopic and theoretical study on coordination modes of 2,3- and 3,4-pyridine dicarboxylates with Eu(III)', j:'J. Mol. Liq. 2023', doi:'10.1016/j.molliq.2023.123491' },
+      { t:'Two dimensional porous 3d–4f heterometallic coordination polymers constructed by pyridine-2,3-dicarboxylic acid', j:'CrystEngComm 2015, 17, 3852', doi:'10.1039/C5CE00009B' },
     ],
   },
   {
@@ -2683,6 +2825,7 @@ const LIGANDS = [
     tags:['双齿','易桥联成链'],
     refs:[
       { t:'Luminescence properties of isomeric and tautomeric lanthanide pyridinedicarboxylates', j:'J. Alloys Compd. 2004, 380, 279', doi:'10.1016/j.jallcom.2004.03.049' },
+      { t:'Porous Lanthanide Metal–Organic Frameworks Using Pyridine-2,4-dicarboxylic Acid as a Linker', j:'Inorg. Chem. 2021, 60, 17810', doi:'10.1021/acs.inorgchem.1c02431' },
     ],
   },
   {
@@ -2706,7 +2849,7 @@ const LIGANDS = [
     cn:'吡啶-3,5-二甲酸（二烟酸）', en:'pyridine-3,5-dicarboxylic acid (dinicotinic acid)',
     formula:'C₇H₅NO₄', cas:'499-81-0', smiles:'OC(=O)c1cncc(c1)C(O)=O',
     donors:'O / N', dent:'单齿或桥联', role:'骨架内置（成网优先）',
-    t1:null, t1note:'未见报道',
+    t1:23809, t1note:'文献值 23 809 cm⁻¹（Gd-3,5-PDC 低温磷光 420 nm；虽能级在窗内，但桥联配位易留水，实测敏化仍偏弱）',
     sens:{ Eu:'弱', Tb:'弱', Sm:'—', Dy:'—' },
     ev:'主要作为 3D 开放骨架的刚性节点；[Ni(3,5-PDA)(H₂O)] 等配位聚合物报道多，敏化数据少',
     why:'N 在 3,5 位、两个羧基对称分列两侧，三者互不构成螯合环。它的强项是"刚性 + 对称"，'
@@ -2715,6 +2858,7 @@ const LIGANDS = [
     monos:['Pd'], tags:['刚性对称','3D 骨架','敏化弱'],
     refs:[
       { t:'Luminescence properties of isomeric and tautomeric lanthanide pyridinedicarboxylates', j:'J. Alloys Compd. 2004, 380, 279', doi:'10.1016/j.jallcom.2004.03.049' },
+      { t:'Multifunctional Luminescent Material Eu(III) and Tb(III) Complexes with Pyridine-3,5-Dicarboxylic Acid Linker', j:'Inorg. Chem. 2019, 58, 3780', doi:'10.1021/acs.inorgchem.8b03319' },
     ],
   },
 
@@ -2722,7 +2866,7 @@ const LIGANDS = [
   {
     id:'PYTA', abbr:'H₃PTC', iso:'2,4,6', cls:'pda',
     cn:'吡啶-2,4,6-三甲酸', en:'pyridine-2,4,6-tricarboxylic acid',
-    formula:'C₈H₅NO₆', cas:'', smiles:'OC(=O)c1cc(C(O)=O)nc(c1)C(O)=O',
+    formula:'C₈H₅NO₆', cas:'536-20-9', smiles:'OC(=O)c1cc(C(O)=O)nc(c1)C(O)=O',
     donors:'O,N,O', dent:'三齿（+ 悬挂羧基）', role:'骨架内置',
     t1:null, t1note:'未见同口径报道',
     sens:{ Eu:'中', Tb:'中', Sm:'—', Dy:'—' },
@@ -2730,45 +2874,54 @@ const LIGANDS = [
     why:'把 2,6-PDA 的三齿口袋保留下来，再在 4-位挂一个羧基——等于"能敏化 + 能接东西"二合一。'
       + '代价是 4-位羧基也参与配位时会打乱三齿构型，实际结构要按 XRD 定。',
     monos:['TFPy','TAPPy','DCTMP','BTPA','TpyCHO'], tags:['三齿 + 悬挂位点','可后修饰'],
-    refs:[],
+    refs:[
+      { t:'Coordination polymers with pyridine-2,4,6-tricarboxylic acid and alkaline-earth/lanthanide ions', j:'Dalton Trans. 2009, 1644', doi:'10.1039/b814066a' },
+    ],
   },
   {
     id:'BPYDC', abbr:'H₂bpydc', iso:'—', cls:'pda',
     cn:"2,2'-联吡啶-5,5'-二甲酸", en:"2,2'-bipyridine-5,5'-dicarboxylic acid",
-    formula:'C₁₂H₈N₂O₄', cas:'', smiles:'OC(=O)c1ccc(nc1)c2ccc(nc2)C(O)=O',
+    formula:'C₁₂H₈N₂O₄', cas:'1802-30-8', smiles:'OC(=O)c1ccc(nc1)c2ccc(nc2)C(O)=O',
     donors:'N,N（+ 两个羧基）', dent:'双齿 N,N / 桥联', role:'骨架内置',
-    t1:null, t1note:'未见报道',
+    t1:22624, t1note:'文献值 22 624 cm⁻¹（UiO-67-bpydc/Gd³⁺ 77 K 低温磷光测得；对 Tb³⁺ ΔE ≈ 2 230 cm⁻¹ 落入最佳传能窗）',
     sens:{ Eu:'中', Tb:'中', Sm:'—', Dy:'—' },
     ev:'MOF/COF 里最常用的"既能成网、又能配金属"的双功能连接体；联吡啶位点还常用来接 Ru/Ir 光敏剂',
     why:'两个吡啶各自咬一个金属：一边做骨架节点，一边留 N,N 给 Ln 或过渡金属。'
       + '共轭从两个环贯通，吸光范围比单吡啶红移，是"框架本身就是天线"的典型。',
     monos:['Bpy','BpyDA','BpyDH'], tags:['双功能','可接光敏剂','共轭长'],
-    refs:[],
+    refs:[
+      { t:'Postsynthetic lanthanide functionalization of nanosized metal–organic frameworks for highly sensitive ratiometric luminescent thermometry', j:'Chem. Commun. 2014, 50, 15235', doi:'10.1039/c4cc07038k' },
+    ],
   },
   {
     id:'PIC', abbr:'Hpic', iso:'2', cls:'pda',
     cn:'吡啶-2-甲酸（皮考啉酸）', en:'pyridine-2-carboxylic acid (picolinic acid)',
     formula:'C₆H₅NO₂', cas:'98-98-6', smiles:'OC(=O)c1ccccn1',
     donors:'N,O', dent:'双齿（N–O）', role:'辅助配体',
-    t1:null, t1note:'未见报道',
+    t1:25773, t1note:'文献值约 25 773 cm⁻¹（Gd³⁺-皮考啉酸配合物低温磷光；因配位与取代基差异约在 25 000–26 000 cm⁻¹ 浮动）',
     sens:{ Eu:'中', Tb:'—', Sm:'—', Dy:'—' },
     ev:'对 Eu³⁺ 传能效率高，常与 β-二酮组成三元配合物',
     why:'最小的 N–O 螯合单元，五元环张力合适。单羧酸撑不起骨架，但用来补配位数、替换水分子很称职。',
     tags:['最小 N–O 螯合','补配位'],
-    refs:[],
+    refs:[
+      { t:'Correlation between the lowest triplet state energy level of the ligand and lanthanide(III) luminescence quantum yield', j:'J. Lumin. 1997, 75, 149', doi:'10.1016/S0022-2313(97)00113-0' },
+      { t:'6-Phosphoryl Picolinic Acids as Europium and Terbium Sensitizers', j:'Inorg. Chem. 2011, 50, 10082', doi:'10.1021/ic200983y' },
+    ],
   },
   {
     id:'NIC', abbr:'Hnic', iso:'3', cls:'pda',
     cn:'吡啶-3-甲酸（烟酸）', en:'nicotinic acid (pyridine-3-carboxylic acid)',
     formula:'C₆H₅NO₂', cas:'59-67-6', smiles:'OC(=O)c1cccnc1',
     donors:'O（单齿）', dent:'单齿', role:'辅助配体',
-    t1:null, t1note:'未见报道',
+    t1:23923, t1note:'文献值 23 923 cm⁻¹（Gd-烟酸配合物 77 K 磷光起始 418 nm；虽能级足够高，但单齿配位易留水导致实测偏弱）',
     sens:{ Eu:'弱', Tb:'—', Sm:'—', Dy:'—' },
     ev:'羧基与 N 处间位，不能螯合；只靠羧基 O 单齿配位',
     why:'常被误当成"和皮考啉酸差不多"。实际少了螯合环，配位弱、易被水取代，敏化贡献有限。',
     caveat:'做对照实验可以，别当主力敏化剂。',
     tags:['单齿','易被水取代'],
-    refs:[],
+    refs:[
+      { t:'Ligand-Dependent Ultrasonic-Assistant Self-Assemblies and Photophysical Properties of Lanthanide Nicotinic/Isonicotinic Complexes', j:'Inorg. Chem. 2009, 48, 3800', doi:'10.1021/ic9000279' },
+    ],
   },
 
   /* ---------------- 芳羧酸 ---------------- */
@@ -2793,63 +2946,74 @@ const LIGANDS = [
     cn:'对苯二甲酸', en:'benzene-1,4-dicarboxylic acid (terephthalic acid)',
     formula:'C₈H₆O₄', cas:'100-21-0', smiles:'OC(=O)c1ccc(cc1)C(O)=O',
     donors:'O,O', dent:'桥联', role:'骨架内置',
-    t1:null, t1note:'不同报道差异大（约 24 000–27 000），需按具体配位环境取值',
+    t1:23530, t1note:'文献值 23 530 cm⁻¹（Gd-对苯二甲酸配位聚合物 77 K 磷光 ~425 nm；不同框架报道区间 23 530–26 385 cm⁻¹，按保守低值口径取 23 530）',
     sens:{ Eu:'弱', Tb:'中', Sm:'—', Dy:'—' },
     ev:'Eu-BDC / Tb-BDC 是 Ln-MOF 的"教材体系"，但单独用时量子产率普遍偏低',
     why:'共轭只有一层苯环，吸收边约 310 nm，吸光能力有限；更关键的是羧基桥联让 Ln 周围常留水，'
       + 'O–H 淬灭吃掉大部分能量。要提亮通常得加 phen 或 β-二酮做第二配体。',
     caveat:'"能做出 Ln-MOF"不等于"能敏化"，这个分子是典型例子。',
     monos:['PDA','DHTA','Pa1','Pa2COOH','DHTP','TDH'], tags:['基础连接体','需第二配体'],
-    refs:[],
+    refs:[
+      { t:'Color and Brightness Tuning in Heteronuclear Lanthanide Terephthalate Coordination Polymers', j:'Eur. J. Inorg. Chem. 2013, 3464', doi:'10.1002/ejic.201300381' },
+      { t:'Fluorescent Eu³⁺/Tb³⁺ Metal–Organic Frameworks for Ratiometric Temperature Sensing Regulated by Ligand Energy', j:'Inorg. Chem. 2022, 61, 14322', doi:'10.1021/acs.inorgchem.2c02025' },
+    ],
   },
   {
     id:'BPDC', abbr:'H₂BPDC', iso:'4,4′', cls:'bza',
     cn:"联苯-4,4'-二甲酸", en:"biphenyl-4,4'-dicarboxylic acid",
     formula:'C₁₄H₁₀O₄', cas:'787-70-2', smiles:'OC(=O)c1ccc(cc1)c2ccc(cc2)C(O)=O',
     donors:'O,O', dent:'桥联', role:'骨架内置',
-    t1:null, t1note:'随扭转角变化，报道分散',
+    t1:23310, t1note:'文献值 23 310 cm⁻¹（Gd-BPDC MOF 77 K 磷光测得；随联苯扭转角不同，报道范围约 20 410–24 390 cm⁻¹）',
     sens:{ Eu:'中', Tb:'中', Sm:'—', Dy:'—' },
     ev:'共轭延长后吸收红移，是增大孔径与提高吸光截面的常用折中',
     why:'两个苯环靠单键相连，扭转角决定共轭程度——也就是三重态位置。这个"可调"既是优点也是不确定源。',
     monos:['BPDA','BD','BPAN','BD2COOH','BPDH'], tags:['共轭可调','大孔'],
-    refs:[],
+    refs:[
+      { t:'Fluorescent Eu³⁺/Tb³⁺ Metal–Organic Frameworks for Ratiometric Temperature Sensing Regulated by Ligand Energy', j:'Inorg. Chem. 2022, 61, 14322', doi:'10.1021/acs.inorgchem.2c02025' },
+    ],
   },
   {
     id:'BTEC', abbr:'H₄BTEC', iso:'1,2,4,5', cls:'bza',
     cn:'1,2,4,5-苯四甲酸（均苯四甲酸）', en:'benzene-1,2,4,5-tetracarboxylic acid (pyromellitic acid)',
     formula:'C₁₀H₆O₈', cas:'89-05-4', smiles:'OC(=O)c1cc(C(O)=O)c(cc1C(O)=O)C(O)=O',
     donors:'O,O', dent:'多齿桥联', role:'骨架内置',
-    t1:null, t1note:'未见同口径报道',
+    t1:24272, t1note:'文献值 24 272 cm⁻¹（Gd-均苯四甲酸 MOF 77 K 磷光测得；对 Tb³⁺ ΔE ≈ 3 878 cm⁻¹ 落在最佳传能窗口）',
     sens:{ Eu:'中', Tb:'中', Sm:'—', Dy:'—' },
     ev:'四羧酸易形成致密 Ln 配位网络，常用作稳定化基体',
     why:'四个羧基把 Ln 包得很紧，水分子少、稳定性好；但孔道小、客体进出受限，作传感时响应偏慢。',
     monos:['PMDA','BTCA'], tags:['四羧酸','高稳定','孔小'],
-    refs:[],
+    refs:[
+      { t:'A new highly sensitive cryogenic luminescent MOF thermometer built with pyromellitic acid', j:'J. Mater. Chem. C 2023, 11, 10951', doi:'10.1039/d3tc02125d' },
+    ],
   },
   {
     id:'NDC', abbr:'H₂NDC', iso:'2,6', cls:'bza',
     cn:'2,6-萘二甲酸', en:'naphthalene-2,6-dicarboxylic acid',
     formula:'C₁₂H₈O₄', cas:'1141-38-4', smiles:'OC(=O)c1ccc2cc(ccc2c1)C(O)=O',
     donors:'O,O', dent:'桥联', role:'骨架内置',
-    t1:null, t1note:'未见同口径报道',
+    t1:18868, t1note:'文献值 18 868 cm⁻¹（2,6-NDC Ln-MOF 77 K 磷光 531 nm，S₁ = 27 027 cm⁻¹；低于 Tb³⁺ ⁵D₄，解释了其偏爱 Eu³⁺ 及热激活传能行为）',
     sens:{ Eu:'中', Tb:'中', Sm:'—', Dy:'—' },
     ev:'萘环吸收强、三重态偏低，常用来"往下压"以匹配红光/近红外 Ln',
     why:'十π 电子体系，吸收截面明显大于苯环，适合做薄层或低负载体系；'
       + '但三重态压低后对 Tb 可能不够高，选 Eu/Sm 更合适。',
     tags:['吸光强','适合 Eu/Sm'],
-    refs:[],
+    refs:[
+      { t:'Mixed-Metal and Mixed-Ligand Lanthanide Metal–Organic Frameworks Based on 2,6-Naphthalenedicarboxylate: Thermally Activated Sensitization and White-Light Emission', j:'Inorg. Chem. 2022, 61, 11959', doi:'10.1021/acs.inorgchem.2c01703' },
+    ],
   },
   {
     id:'BTB', abbr:'H₃BTB', iso:'1,3,5', cls:'bza',
     cn:'1,3,5-三(4-羧基苯基)苯', en:'1,3,5-tris(4-carboxyphenyl)benzene',
-    formula:'C₂₇H₁₈O₆', cas:'', smiles:'OC(=O)c1ccc(cc1)c2cc(cc(c2)c3ccc(cc3)C(O)=O)c4ccc(cc4)C(O)=O',
+    formula:'C₂₇H₁₈O₆', cas:'50446-44-1', smiles:'OC(=O)c1ccc(cc1)c2cc(cc(c2)c3ccc(cc3)C(O)=O)c4ccc(cc4)C(O)=O',
     donors:'O,O', dent:'桥联', role:'骨架内置',
-    t1:null, t1note:'未见报道',
+    t1:null, t1note:'随外围苯环扭转角变化，Gd-BTB 体系报道多落在 22 000–25 000 cm⁻¹，未定单值',
     sens:{ Eu:'中', Tb:'中', Sm:'—', Dy:'—' },
     ev:'大三角节点，常搭 meso 孔 Ln-MOF；敏化依赖外圈苯环的共轭',
     why:'把苯环拉长到三臂末端，孔径上去了，但发色团与 Ln 的间距也变大，传能效率靠配位桥接力。',
     monos:['TFPB','TAPB','TPAN'], tags:['大孔节点','三角'],
-    refs:[],
+    refs:[
+      { t:'Rethinking Sensitized Luminescence in Lanthanide Coordination Polymers and MOFs: Band Sensitization and Beyond', j:'Inorg. Chem. 2016, 55, 7920', doi:'10.1021/acs.inorgchem.6b00878' },
+    ],
   },
 
   /* ---------------- N-杂环：辅助配体 ---------------- */
@@ -2874,12 +3038,15 @@ const LIGANDS = [
     cn:"2,2'-联吡啶", en:"2,2'-bipyridine",
     formula:'C₁₀H₈N₂', cas:'366-18-7', smiles:'c1ccc(nc1)c2ccccn2',
     donors:'N,N', dent:'双齿 N,N', role:'辅助配体',
-    t1:null, t1note:'约 22 000（随构象变化）',
+    t1:22100, t1note:'文献值约 22 100 cm⁻¹（Gd³⁺ 联吡啶配合物 77 K 磷光范围 21 600–22 900 cm⁻¹，取保守值 22 100）',
     sens:{ Eu:'中', Tb:'中', Sm:'—', Dy:'—' },
     ev:'常与 β-二酮组成 Eu(bpy)(dik)₃ 型三元配合物',
     why:'比 phen 少一个稠环，刚性差一些、三重态略低；优点是便宜、溶解性好、位阻小。',
     monos:['Bpy','BPyDA','BpyDA','BpyDH','Bpy66DA'], tags:['便宜','三元配合物'],
-    refs:[],
+    refs:[
+      { t:'Luminescent Eu(III) and Gd(III) Trisbipyridine Cryptates: Experimental and Theoretical Study of the Substituent Effects', j:'ChemPhysChem 2007, 8, 480', doi:'10.1002/cphc.200600669' },
+      { t:'Correlation between the lowest triplet state energy level of the ligand and lanthanide(III) luminescence quantum yield', j:'J. Lumin. 1997, 75, 149', doi:'10.1016/S0022-2313(97)00113-0' },
+    ],
   },
   {
     id:'BPY44', abbr:'4,4′-bpy', iso:'4,4′', cls:'nhet',
@@ -2917,14 +3084,16 @@ const LIGANDS = [
     cn:'六氟乙酰丙酮', en:'hexafluoroacetylacetone',
     formula:'C₅H₂F₆O₂', cas:'1522-22-1', smiles:'FC(F)(F)C(=O)CC(=O)C(F)(F)F',
     donors:'O,O', dent:'双齿 O,O', role:'辅助配体',
-    t1:25000, t1note:'文献值约 25 000 cm⁻¹',
+    t1:25000, t1note:'多源分歧：Gd(hfa)₃ 低温磷光常报 21 800–22 200 cm⁻¹，亦有文献按协同配位口径取 ~25 000 cm⁻¹',
     sens:{ Eu:'中', Tb:'中', Sm:'—', Dy:'—' },
     ev:'强吸电子使三重态抬高，常与 phen 搭配做挥发性/可升华配合物',
     why:'六个 F 把三重态顶到 25 000，能同时照顾 Tb；但 F 的强吸电子也让配合物极性大变，'
 
       + '溶解性和成膜性要另想办法。',
     tags:['三重态高','可升华'],
-    refs:[],
+    refs:[
+      { t:'Relations between Intramolecular Energy Transfer Efficiencies and Triplet State Energies in Rare Earth β-diketone Chelates', j:'Bull. Chem. Soc. Jpn. 1970, 43, 1955', doi:'10.1246/bcsj.43.1955' },
+    ],
   },
   {
     id:'DBM', abbr:'HDBM', iso:'—', cls:'dik',
@@ -2952,7 +3121,9 @@ const LIGANDS = [
     ev:'ΔE(Tb) ≈ 4 900 cm⁻¹ 可用；ΔE(Eu) ≈ 8 000 cm⁻¹ 偏大',
     why:'最小的 β-二酮，模型化合物首选。三重态偏高，天然偏向绿光；红光要靠 TTA/DBM 这类压低三重态的取代基。',
     tags:['最小 β-二酮','偏绿光','模型分子'],
-    refs:[],
+    refs:[
+      { t:'Relations between Intramolecular Energy Transfer Efficiencies and Triplet State Energies in Rare Earth β-diketone Chelates', j:'Bull. Chem. Soc. Jpn. 1970, 43, 1955', doi:'10.1246/bcsj.43.1955' },
+    ],
   },
   {
     id:'MELDRUM', abbr:'Meldrum', iso:'—', cls:'dik',
@@ -2977,14 +3148,16 @@ const LIGANDS = [
     cn:'5,10,15,20-四(4-羧基苯基)卟啉', en:'5,10,15,20-tetrakis(4-carboxyphenyl)porphyrin',
     formula:'C₄₈H₃₀N₄O₈', cas:'14609-54-2', smiles:'OC(=O)c1ccc(-c2c3ccc([nH]3)c(-c3ccc(C(=O)O)cc3)c3ccc(n3)c(-c3ccc(C(=O)O)cc3)c3ccc([nH]3)c(-c3ccc(C(=O)O)cc3)c3ccc2n3)cc1',
     donors:'N₄（中心）+ O（外圈）', dent:'四齿 N₄（可插 Zn/Pd）', role:'骨架内置 / 敏化中心',
-    t1:null, t1note:'卟啉三重态约 14 000–16 000 cm⁻¹（随中心金属变化），低于 Eu 能级，不能直接敏化可见 Ln',
+    t1:12500, t1note:'自由碱卟啉 T₁ 约 12 310–14 500 cm⁻¹（取保守值 12 500；低于 Eu³⁺ ⁵D₀，仅高于近红外 Nd³⁺/Yb³⁺ 能级）',
     sens:{ Eu:'—', Tb:'—', Sm:'—', Dy:'—' },
     ev:'Soret 带 ε ~ 10⁵，吸光极强；主要作光敏/催化/光热，而非 Eu/Tb 天线',
     why:'卟啉三重态太低（< Eu ⁵D₀），能量传不上去，所以它不做 Ln 天线。'
       + '它的用法是"另一个角色"：接在 COF 里做单线态氧光敏剂，或插 Zn 后与 Ln 做能量接力。',
     caveat:'别把"吸光强"当成"能敏化 Ln"——能级位置比吸光系数更硬。',
     monos:['TFPP','TAPP'], tags:['吸光极强','三重态偏低','非 Ln 天线'],
-    refs:[],
+    refs:[
+      { t:'Porphyrins on acid: kinetics of the photoinduced-protonation of tetrakis(4-carboxyphenyl)porphyrin', j:'Phys. Chem. Chem. Phys. 2024, 26, 24524', doi:'10.1039/D4CP02542C' },
+    ],
   },
 
   /* ---------------- 酚 / 磺基芳酸 ---------------- */
@@ -2993,27 +3166,31 @@ const LIGANDS = [
     cn:'5-磺基水杨酸', en:'5-sulfosalicylic acid',
     formula:'C₇H₆O₆S', cas:'97-05-2', smiles:'OC(=O)c1cc(ccc1O)S(=O)(=O)O',
     donors:'O,O（羧基 + 酚羟基）', dent:'双齿', role:'辅助配体',
-    t1:null, t1note:'未见同口径报道',
+    t1:null, t1note:'水杨酸类 Gd³⁺ 低温磷光常落在 23 300–24 700 cm⁻¹，因水合度与 pH 差异未定单值',
     sens:{ Eu:'中', Tb:'强', Sm:'—', Dy:'—' },
     ev:'经典 Tb 增敏剂：Tb³⁺-磺基水杨酸体系曾用于时间分辨荧光免疫分析',
     why:'酚羟基与羧基成六元螯合环，磺酸基提供水溶性——这是它比水杨酸更实用的原因。'
       + '对 Tb 的敏化在早年 TR-FIA 里用得非常多。',
     caveat:'磺酸基一般不配位，只负责溶解；别把它当三齿。',
     tags:['水溶性','经典 Tb 增敏','TR-FIA'],
-    refs:[],
+    refs:[
+      { t:'Intramolecular energy transfer models and energy band characteristic of rare-earth complexes with aromatic carboxylic acids', j:'J. Lumin. 2007, 122–123, 467', doi:'10.1016/j.jlumin.2006.01.208' },
+    ],
   },
   {
     id:'SAL', abbr:'H₂sal', iso:'—', cls:'oxy',
     cn:'水杨酸', en:'salicylic acid (2-hydroxybenzoic acid)',
     formula:'C₇H₆O₃', cas:'69-72-7', smiles:'OC(=O)c1ccccc1O',
     donors:'O,O（羧基 + 酚羟基）', dent:'双齿', role:'辅助配体',
-    t1:null, t1note:'未见同口径报道',
+    t1:21880, t1note:'文献值 21 880 cm⁻¹（La/Gd 水杨酸配合物低温磷光 457 nm；不同基质下报道区间 21 880–23 800 cm⁻¹）',
     sens:{ Eu:'中', Tb:'中', Sm:'—', Dy:'—' },
     ev:'与 Ln 形成稳定双齿螯合，常作三元配合物的第二配体',
     why:'最便宜的"邻羟基羧酸"模型：验证邻位 O–O 螯合是否成立时，先用它试。'
       + '缺点是没有磺酸基，水中溶解度差，实际体系多用磺基化版本。',
     tags:['最简邻羟基羧酸','模型分子'],
-    refs:[],
+    refs:[
+      { t:'Study of lanthanide complexes with salicylic acid by photoacoustic and fluorescence spectroscopy', j:'Spectrochim. Acta A 2004, 60, 2065', doi:'10.1016/j.saa.2003.11.005' },
+    ],
   },
 ];
 

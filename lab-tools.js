@@ -1384,6 +1384,7 @@
   }
 
   const _sp = {
+    mode: 'single', /* 'single' | 'calib' */
     preset: 'triple',
     raw: buildDemoSpectrum('triple'),
     ions: { Eu: true, Tb: true, Sm: false, Dy: false, COF: true },
@@ -1396,10 +1397,237 @@
     sampleName: 'COF+Tb+Eu',
     traj: loadTraj(),
     lastAnalysis: null,
-    lastSvg: ''
+    lastSvg: '',
+    calib: {
+      unit: 'μM',
+      metric: 'ratioPeak', /* ratioPeak | ratioArea | single | sv */
+      l1: 615,
+      l2: 448,
+      sigmaMode: 'auto', /* auto | manual */
+      sigmaManual: '',
+      items: [],
+      lastCalibSvg: '',
+      lastOverlaySvg: ''
+    }
   };
 
+  /* ---- 多浓度比率传感拟合 & LOD (3σ/k) 引擎 ---- */
+  function parseConcFromName(name){
+    const base = String(name || '').replace(/\.[^.]+$/, '');
+    if (/^(blank|ck|ctrl|control|0+)$/i.test(base.trim())) return { conc: 0, unit: null };
+    const mUnit = base.match(/(\d+(?:\.\d+)?)\s*(uM|μM|um|nM|nm|mM|ppm|ppb|mg\/mL|mg\/L|M)\b/i);
+    if (mUnit){
+      let u = mUnit[2];
+      if (/^um$/i.test(u)) u = 'μM';
+      return { conc: Number(mUnit[1]), unit: u };
+    }
+    const mNum = base.match(/(?:^|[_\-\s=])(\d+(?:\.\d+)?)(?:$|[_\-\s])/);
+    if (mNum) return { conc: Number(mNum[1]), unit: null };
+    return { conc: null, unit: null };
+  }
+
+  function parseMultiColMatrix(text){
+    const lines = String(text || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    const numRe = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+    let headerParts = null;
+    const rows = [];
+    for (const ln of lines){
+      if (/^(#|;|\/\/|%)/.test(ln)) continue;
+      const parts = ln.split(/[\s,;\t|]+/).filter(Boolean);
+      if (parts.length < 3) continue;
+      const allNum = parts.every(p => numRe.test(p));
+      if (!allNum){
+        if (!rows.length) headerParts = parts;
+        continue;
+      }
+      const nums = parts.map(Number);
+      if (nums.every(Number.isFinite)) rows.push(nums);
+    }
+    if (rows.length < 5) return [];
+    const nCols = Math.min(...rows.map(r => r.length));
+    if (nCols < 3) return [];
+    rows.sort((a, b) => a[0] - b[0]);
+    const out = [];
+    for (let c = 1; c < nCols; c++){
+      const rawLbl = (headerParts && headerParts[c]) ? headerParts[c] : `样本 ${c}`;
+      const pc = parseConcFromName(rawLbl);
+      const pts = rows.map(r => ({ x: r[0], y: r[c] }));
+      out.push({
+        id: 'cal_' + Date.now().toString(36) + '_' + c,
+        label: rawLbl,
+        conc: pc.conc != null ? pc.conc : c - 1,
+        unitHint: pc.unit,
+        pts,
+        use: true
+      });
+    }
+    return out;
+  }
+
+  function buildCalibDemo(){
+    const specs = [
+      { c: 0,   r: 0.080, cof: 1.00 },
+      { c: 5,   r: 0.295, cof: 0.98 },
+      { c: 10,  r: 0.502, cof: 0.96 },
+      { c: 20,  r: 0.915, cof: 0.94 },
+      { c: 40,  r: 1.762, cof: 0.90 },
+      { c: 60,  r: 2.598, cof: 0.87 },
+      { c: 100, r: 4.265, cof: 0.84 }
+    ];
+    return specs.map((sp, idx) => {
+      const bands = [
+        { mu: 448, w: 58, amp: 85 * sp.cof, type: 'g' },
+        { mu: 592, w: 8,  amp: 14 * sp.r,   type: 'l' },
+        { mu: 615, w: 9,  amp: 85 * sp.r,   type: 'l' },
+        { mu: 651, w: 8,  amp: 11 * sp.r,   type: 'l' },
+        { mu: 698, w: 10, amp: 20 * sp.r,   type: 'l' }
+      ];
+      const pts = [];
+      for (let nm = 380; nm <= 740; nm += 2){
+        let v = 18;
+        for (const b of bands){
+          const d = nm - b.mu;
+          if (b.type === 'g') v += b.amp * 600 * Math.exp(-4 * Math.LN2 * (d * d) / (b.w * b.w));
+          else v += b.amp * 600 / (1 + 4 * (d * d) / (b.w * b.w));
+        }
+        pts.push({ x: nm, y: Math.round(v) });
+      }
+      return { id: 'demo_' + idx, label: `${sp.c} μM`, conc: sp.c, pts, use: true };
+    });
+  }
+
+  function loadCalibDemo(){
+    _sp.calib.unit = 'μM';
+    _sp.calib.metric = 'ratioPeak';
+    _sp.calib.l1 = 615;
+    _sp.calib.l2 = 448;
+    _sp.calib.sigmaMode = 'auto';
+    _sp.calib.items = buildCalibDemo();
+    if (_sp.mode === 'calib'){
+      renderSpecFilters(document.getElementById('filters'));
+      renderSpecResultsAndRight();
+    }
+    return _sp.calib.items.length;
+  }
+
+  function prepCalibWork(pts){
+    let work = (pts || []).map(p => ({ x: p.x, y: p.y }));
+    if (_sp.smooth && work.length >= 5){
+      work = work.map((p, i) => (i === 0 || i === work.length - 1)
+        ? { x: p.x, y: p.y }
+        : { x: p.x, y: 0.25 * work[i - 1].y + 0.5 * p.y + 0.25 * work[i + 1].y });
+    }
+    if (_sp.subBase && work.length){
+      const floor = Math.min(...work.map(p => p.y));
+      work = work.map(p => ({ x: p.x, y: Math.max(0, p.y - floor) }));
+    } else {
+      work = work.map(p => ({ x: p.x, y: Math.max(0, p.y) }));
+    }
+    return work;
+  }
+
+  function computeCalibration(){
+    const cal = _sp.calib;
+    const l1 = Number(cal.l1) || 615;
+    const l2 = Number(cal.l2) || 448;
+    const rawRows = cal.items.map((it, idx) => {
+      const work = prepCalibWork(it.pts);
+      const i1 = work.length ? interpolateAt(work, l1) : 0;
+      const i2 = work.length ? Math.max(1e-6, interpolateAt(work, l2)) : 1;
+      const a1 = work.length ? integrateWindow(work, l1, 10) : 0;
+      const a2 = work.length ? Math.max(1e-6, integrateWindow(work, l2, 10)) : 1;
+      const maxY = work.length ? Math.max(...work.map(p => p.y), 1e-6) : 1;
+      const cie = computeCIE(work);
+      return { idx, it, work, i1, i2, a1, a2, maxY, cie };
+    });
+
+    const sortedRef = rawRows.slice().sort((a, b) => (a.it.conc ?? 1e9) - (b.it.conc ?? 1e9));
+    const blankRow = sortedRef.find(r => r.it.conc === 0) || sortedRef[0];
+    const i0 = blankRow ? Math.max(1e-6, blankRow.i1) : 1;
+
+    const rows = rawRows.map(r => {
+      let y = 0;
+      if (cal.metric === 'ratioPeak') y = r.i1 / r.i2;
+      else if (cal.metric === 'ratioArea') y = r.a1 / r.a2;
+      else if (cal.metric === 'sv') y = i0 / Math.max(1e-6, r.i1) - 1;
+      else y = r.i1;
+      return { ...r, conc: r.it.conc, use: r.it.use !== false, y };
+    });
+
+    const active = rows.filter(r => r.use && Number.isFinite(r.conc) && Number.isFinite(r.y));
+    let fit = null;
+    if (active.length >= 2){
+      const n = active.length;
+      const mx = active.reduce((s, r) => s + r.conc, 0) / n;
+      const my = active.reduce((s, r) => s + r.y, 0) / n;
+      let sxx = 0, sxy = 0, syy = 0;
+      for (const r of active){
+        const dx = r.conc - mx, dy = r.y - my;
+        sxx += dx * dx; sxy += dx * dy; syy += dy * dy;
+      }
+      if (sxx > 1e-12){
+        const k = sxy / sxx;
+        const b = my - k * mx;
+        let sse = 0;
+        for (const r of active){
+          const e = r.y - (k * r.conc + b);
+          sse += e * e;
+        }
+        const r2 = syy > 1e-12 ? Math.max(0, Math.min(1, 1 - sse / syy)) : 1;
+        const syx = n >= 3 ? Math.sqrt(sse / (n - 2)) : null;
+
+        let sigma = null, sigmaSrc = '';
+        const manualVal = Number(cal.sigmaManual);
+        const blanks = rows.filter(r => r.conc === 0 && Number.isFinite(r.y));
+        if (cal.sigmaMode === 'manual' && manualVal > 0){
+          sigma = manualVal;
+          sigmaSrc = `手动空白平行 σ = ${manualVal.toPrecision(3)}`;
+        } else if (blanks.length >= 2){
+          const bm = blanks.reduce((s, r) => s + r.y, 0) / blanks.length;
+          const bvar = blanks.reduce((s, r) => s + (r.y - bm) * (r.y - bm), 0) / (blanks.length - 1);
+          sigma = Math.sqrt(bvar);
+          sigmaSrc = `c = 0 空白平行计算 (n=${blanks.length})`;
+        } else if (syx != null){
+          sigma = syx;
+          sigmaSrc = '线性残差 s_{y/x} 估算（定稿建议填空白平行 σ）';
+        }
+        const lod = (sigma != null && Math.abs(k) > 1e-12) ? (3 * sigma) / Math.abs(k) : null;
+        const loq = (sigma != null && Math.abs(k) > 1e-12) ? (10 * sigma) / Math.abs(k) : null;
+        const cMin = Math.min(...active.map(r => r.conc));
+        const cMax = Math.max(...active.map(r => r.conc));
+        fit = { n, k, b, r2, syx, sigma, sigmaSrc, lod, loq, cMin, cMax };
+      }
+    }
+    const maxGlobalY = Math.max(...rows.map(r => r.maxY), 1e-6);
+    const activeRep = rows.filter(r => r.cie).pop() || rows[0] || null;
+    return { rows, fit, maxGlobalY, repCie: activeRep ? activeRep.cie : null, l1, l2 };
+  }
+
+  function fmtSci(v){
+    if (v == null || !Number.isFinite(v)) return '—';
+    const av = Math.abs(v);
+    if (av === 0) return '0';
+    if (av >= 0.01 && av < 1000) return Number(v.toPrecision(4)).toString();
+    return v.toExponential(2);
+  }
+
+  function setSpecMode(mode){
+    _sp.mode = mode === 'calib' ? 'calib' : 'single';
+    if (_sp.mode === 'calib' && !_sp.calib.items.length){
+      loadCalibDemo();
+      return;
+    }
+    const fbox = document.getElementById('filters');
+    if (fbox) renderSpecFilters(fbox);
+    renderSpecResultsAndRight();
+  }
+
   function getAnalysis(){
+    if (_sp.mode === 'calib'){
+      const cal = computeCalibration();
+      _sp.lastAnalysis = { mode: 'calib', calib: cal, peaks: [], cie: cal.repCie, work: [] };
+      return _sp.lastAnalysis;
+    }
     const parsed = parseTwoColData(_sp.raw);
     const res = analyzeSpectrum(parsed.pts, {
       ions: _sp.ions,
@@ -1410,6 +1638,7 @@
       l1: _sp.l1,
       l2: _sp.l2
     });
+    res.mode = 'single';
     _sp.lastAnalysis = res;
     return res;
   }
@@ -1435,6 +1664,180 @@
 
   function renderSpecFilters(box){
     if (!box) return;
+    const modeSwitch = `
+      <div class="fgroup">
+        <div class="flabel">工作模式</div>
+        <div class="seg" style="width:100%;display:grid;grid-template-columns:1fr 1fr">
+          <button type="button" data-spmode="single" class="${_sp.mode!=='calib'?'on':''}">单谱标峰</button>
+          <button type="button" data-spmode="calib" class="${_sp.mode==='calib'?'on':''}">多浓度拟合 · LOD</button>
+        </div>
+      </div>`;
+
+    if (_sp.mode === 'calib'){
+      const cal = _sp.calib;
+      box.innerHTML = `${modeSwitch}
+        <div class="fgroup">
+          <label class="sp-dropzone" id="calDropZone">
+            <b>导入多条浓度光谱 / 矩阵表</b>
+            <span>多选 .txt/.csv 文件，或单个多列对照表</span>
+            <input type="file" id="calFiles" multiple accept=".txt,.csv,.tsv,.dat,.asc,.xy" hidden>
+          </label>
+          <div class="factions" style="margin-top:8px">
+            <button type="button" class="reset" id="calDemoBtn">载入 7 点比率示范</button>
+            <button type="button" class="reset" id="calClrBtn">清空系列</button>
+          </div>
+        </div>
+
+        <details class="facc" open>
+          <summary>定量判据与波长设定</summary>
+          <div class="facc-body">
+            <div class="sp-ctrl">
+              <span>响应口径</span>
+              <select id="calMetric" class="cal-sel">
+                <option value="ratioPeak"${cal.metric==='ratioPeak'?' selected':''}>比率峰高 I(λ₁)/I(λ₂)</option>
+                <option value="ratioArea"${cal.metric==='ratioArea'?' selected':''}>比率积分 (±10 nm)</option>
+                <option value="single"${cal.metric==='single'?' selected':''}>单峰强度 I(λ₁)</option>
+                <option value="sv"${cal.metric==='sv'?' selected':''}>Stern–Volmer (I₀/I − 1)</option>
+              </select>
+            </div>
+            <div class="sp-ctrl">
+              <span>目标峰 λ₁ (nm)</span>
+              <input type="number" id="calL1" class="cal-num" value="${cal.l1}" min="250" max="900" step="1">
+            </div>
+            <div class="sp-ctrl" id="calL2Row" style="${cal.metric==='ratioPeak'||cal.metric==='ratioArea'?'':'display:none'}">
+              <span>参比峰 λ₂ (nm)</span>
+              <input type="number" id="calL2" class="cal-num" value="${cal.l2}" min="250" max="900" step="1">
+            </div>
+            <div class="sp-ctrl">
+              <span>浓度单位</span>
+              <select id="calUnit" class="cal-sel">
+                ${['μM','nM','mM','ppm','ppb','mg/L','μg/mL'].map(u =>
+                  `<option value="${u}"${cal.unit===u?' selected':''}>${u}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+        </details>
+
+        <details class="facc" open>
+          <summary>检出限 LOD (3σ/|k|) 口径</summary>
+          <div class="facc-body">
+            <div class="chips" id="calSigMode">
+              <button type="button" class="chip${cal.sigmaMode!=='manual'?' on':''}" data-sm="auto">自动 (空白组/残差)</button>
+              <button type="button" class="chip${cal.sigmaMode==='manual'?' on':''}" data-sm="manual">手填空白 σ</button>
+            </div>
+            <div class="sp-ctrl" id="calSigInRow" style="margin-top:7px;${cal.sigmaMode==='manual'?'':'display:none'}">
+              <span>空白标准偏差 σ</span>
+              <input type="number" id="calSigVal" class="cal-num" value="${_esc(cal.sigmaManual)}" placeholder="如 0.015" step="any" min="0">
+            </div>
+            <div class="hint">文件命名如 <code>Eu_20uM.txt</code>、<code>blank.csv</code> 会自动识别浓度；也可以单传一个多列表，或在中间表格里直接修改浓度。</div>
+          </div>
+        </details>
+
+        <details class="facc">
+          <summary>前处理</summary>
+          <div class="facc-body">
+            <div class="chips">
+              <button type="button" class="chip${_sp.subBase?' on':''}" id="spBaseBtn">扣除最低基线</button>
+              <button type="button" class="chip${_sp.smooth?' on':''}" id="spSmoothBtn">3点平滑降噪</button>
+            </div>
+          </div>
+        </details>`;
+
+      box.querySelectorAll('[data-spmode]').forEach(b => { b.onclick = () => setSpecMode(b.dataset.spmode); });
+      const handleCalFiles = fileList => {
+        const files = [...(fileList || [])].filter(Boolean);
+        if (!files.length) return;
+        if (files.length === 1){
+          const rd = new FileReader();
+          rd.onload = () => {
+            const mat = parseMultiColMatrix(rd.result);
+            if (mat.length >= 2){
+              const uHit = mat.find(x => x.unitHint);
+              if (uHit) _sp.calib.unit = uHit.unitHint;
+              _sp.calib.items = mat.sort((a, b) => a.conc - b.conc);
+              renderSpecFilters(box);
+              renderSpecResultsAndRight();
+              _toast(`已从矩阵文件解析出 ${mat.length} 条浓度光谱`);
+              return;
+            }
+            const parsed = parseTwoColData(rd.result);
+            if (parsed.pts.length < 5){ _toast('未识别到有效光谱或矩阵列'); return; }
+            const pc = parseConcFromName(files[0].name);
+            if (pc.unit) _sp.calib.unit = pc.unit;
+            _sp.calib.items.push({
+              id: 'cal_' + Date.now().toString(36),
+              label: files[0].name.replace(/\.[^.]+$/, ''),
+              conc: pc.conc != null ? pc.conc : _sp.calib.items.length,
+              pts: parsed.pts,
+              use: true
+            });
+            _sp.calib.items.sort((a, b) => a.conc - b.conc);
+            renderSpecFilters(box);
+            renderSpecResultsAndRight();
+            _toast(`已追加 ${files[0].name}`);
+          };
+          rd.readAsText(files[0]);
+          return;
+        }
+        Promise.all(files.map(f => new Promise(res => {
+          const rd = new FileReader();
+          rd.onload = () => {
+            const parsed = parseTwoColData(rd.result);
+            const pc = parseConcFromName(f.name);
+            res(parsed.pts.length >= 5 ? { name: f.name, label: f.name.replace(/\.[^.]+$/, ''), pc, pts: parsed.pts } : null);
+          };
+          rd.onerror = () => res(null);
+          rd.readAsText(f);
+        }))).then(list => {
+          const valid = list.filter(Boolean);
+          if (!valid.length){ _toast('所选文件未识别到有效光谱数据'); return; }
+          const uHit = valid.find(x => x.pc.unit);
+          if (uHit) _sp.calib.unit = uHit.pc.unit;
+          _sp.calib.items = valid.map((v, i) => ({
+            id: 'cal_' + Date.now().toString(36) + '_' + i,
+            label: v.label,
+            conc: v.pc.conc != null ? v.pc.conc : i,
+            pts: v.pts,
+            use: true
+          })).sort((a, b) => a.conc - b.conc);
+          renderSpecFilters(box);
+          renderSpecResultsAndRight();
+          _toast(`已导入 ${valid.length} 条浓度光谱并排序`);
+        });
+      };
+
+      const dropZ = box.querySelector('#calDropZone');
+      dropZ.addEventListener('dragover', e => { e.preventDefault(); dropZ.classList.add('drag'); });
+      dropZ.addEventListener('dragleave', () => dropZ.classList.remove('drag'));
+      dropZ.addEventListener('drop', e => {
+        e.preventDefault(); dropZ.classList.remove('drag');
+        handleCalFiles(e.dataTransfer && e.dataTransfer.files);
+      });
+      box.querySelector('#calFiles').onchange = e => { handleCalFiles(e.target.files); e.target.value = ''; };
+      box.querySelector('#calDemoBtn').onclick = () => { loadCalibDemo(); _toast('已载入 7 点 COF+Eu³⁺ 比率拟合示范谱'); };
+      box.querySelector('#calClrBtn').onclick = () => { _sp.calib.items = []; renderSpecResultsAndRight(); };
+      box.querySelector('#calMetric').onchange = e => {
+        _sp.calib.metric = e.target.value;
+        box.querySelector('#calL2Row').style.display = (_sp.calib.metric === 'ratioPeak' || _sp.calib.metric === 'ratioArea') ? 'flex' : 'none';
+        renderSpecResultsAndRight();
+      };
+      box.querySelector('#calL1').oninput = e => { const v = Number(e.target.value); if (v > 0){ _sp.calib.l1 = v; renderSpecResultsAndRight(); } };
+      box.querySelector('#calL2').oninput = e => { const v = Number(e.target.value); if (v > 0){ _sp.calib.l2 = v; renderSpecResultsAndRight(); } };
+      box.querySelector('#calUnit').onchange = e => { _sp.calib.unit = e.target.value; renderSpecResultsAndRight(); };
+      box.querySelectorAll('#calSigMode button').forEach(b => {
+        b.onclick = () => {
+          _sp.calib.sigmaMode = b.dataset.sm;
+          box.querySelectorAll('#calSigMode button').forEach(x => x.classList.toggle('on', x === b));
+          box.querySelector('#calSigInRow').style.display = _sp.calib.sigmaMode === 'manual' ? 'flex' : 'none';
+          renderSpecResultsAndRight();
+        };
+      });
+      box.querySelector('#calSigVal').oninput = e => { _sp.calib.sigmaManual = e.target.value; renderSpecResultsAndRight(); };
+      box.querySelector('#spBaseBtn').onclick = () => { _sp.subBase = !_sp.subBase; box.querySelector('#spBaseBtn').classList.toggle('on', _sp.subBase); renderSpecResultsAndRight(); };
+      box.querySelector('#spSmoothBtn').onclick = () => { _sp.smooth = !_sp.smooth; box.querySelector('#spSmoothBtn').classList.toggle('on', _sp.smooth); renderSpecResultsAndRight(); };
+      return;
+    }
+
     const ionList = [
       ['Eu', 'Eu³⁺ (红)'], ['Tb', 'Tb³⁺ (绿)'], ['Sm', 'Sm³⁺ (橙)'], ['Dy', 'Dy³⁺ (黄蓝)'], ['COF', 'COF 宽带']
     ];
@@ -1444,7 +1847,7 @@
       : parsed0.pts.length ? `自定义光谱 · ${parsed0.pts.length} 点` : '未载入数据';
     const pasteOpen = !_sp.preset && !_sp.raw;
 
-    box.innerHTML = `
+    box.innerHTML = `${modeSwitch}
       <div class="fgroup">
         <label class="sp-dropzone" id="spDropZone">
           <b>导入或拖入荧光光谱文件</b>
@@ -1508,6 +1911,7 @@
       </div>`;
 
     syncRatioOptions(getAnalysis());
+    box.querySelectorAll('[data-spmode]').forEach(b => { b.onclick = () => setSpecMode(b.dataset.spmode); });
 
     const ta = box.querySelector('#spInput');
     ta.value = _sp.preset
@@ -1623,20 +2027,296 @@
 
   function renderSpecResultsAndRight(){
     const res = getAnalysis();
-    syncRatioOptions(res);
+    if (_sp.mode !== 'calib') syncRatioOptions(res);
     renderSpecMain(document.getElementById('cards'), res);
     renderSpecRight(document.getElementById('detail'), res);
     if (typeof updateHeaderStats === 'function') updateHeaderStats(res);
   }
 
+  function renderCalibMain(box, res){
+    const cal = (res && res.calib) || computeCalibration();
+    const cCfg = _sp.calib;
+    const cntEl = document.getElementById('cnt');
+    if (cntEl){
+      const nAct = cal.rows.filter(r => r.use).length;
+      cntEl.textContent = cal.rows.length
+        ? `多浓度系列 ${cal.rows.length} 条（拟合 ${nAct} 点）${cal.fit ? ` · R²=${cal.fit.r2.toFixed(4)}` : ''}`
+        : '多浓度定量拟合 (LOD)';
+    }
+    const topModeBar = `
+      <div class="cal-top-bar">
+        <div class="seg">
+          <button type="button" data-spmode="single">单谱标峰</button>
+          <button type="button" data-spmode="calib" class="on">多浓度拟合 · LOD</button>
+        </div>
+        <span class="hint" style="margin:0">一次导入梯度浓度光谱，自动算比率、线性方程、R²、LOD 与 CIE 变色轨迹</span>
+      </div>`;
+
+    if (!cal.rows.length){
+      _sp.calib.lastCalibSvg = '';
+      _sp.calib.lastOverlaySvg = '';
+      box.innerHTML = `${topModeBar}
+        <div class="sp-card" style="text-align:center;padding:30px 18px">
+          <div style="font-size:13.5px;font-weight:650;margin-bottom:6px">尚未导入梯度浓度光谱</div>
+          <div class="hint" style="margin:0 auto 14px;max-width:460px">在左栏多选不同浓度荧光文件（文件名带浓度如 <code>Eu_20uM.txt</code>）或单个多列表格导入；也可以下方一键加载示范或粘贴浓度-响应数据：</div>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:14px">
+            <button type="button" class="xbtn acc" id="calMainDemo">载入 7 点 COF+Eu³⁺ 示范谱 (0–100 μM)</button>
+          </div>
+          <textarea class="sp-ta" id="calPasteMat" rows="4" placeholder="支持从 Excel/Origin 直接复制两类格式粘贴到这里：&#10;1) 多列光谱矩阵：波长(nm)    0uM    5uM    10uM ...&#10;2) 简洁两列响应表：浓度    I615/I448"></textarea>
+        </div>`;
+      box.querySelectorAll('[data-spmode]').forEach(b => { b.onclick = () => setSpecMode(b.dataset.spmode); });
+      box.querySelector('#calMainDemo').onclick = () => { loadCalibDemo(); _toast('已载入 7 点比率传感示范谱'); };
+      box.querySelector('#calPasteMat').addEventListener('paste', e => setTimeout(() => parseCalibPaste(e.target.value), 50));
+      box.querySelector('#calPasteMat').addEventListener('change', e => parseCalibPaste(e.target.value));
+      return;
+    }
+
+    const isLight = _theme() === 'light';
+    const cBg = isLight ? '#ffffff' : '#101622';
+    const cGrid = isLight ? '#e2e8f0' : '#222b3d';
+    const cAxis = isLight ? '#94a3b8' : '#465572';
+    const cTxt = isLight ? '#475569' : '#94a3b8';
+    const cAcc = isLight ? '#0d9488' : '#2dd4bf';
+    const cLine = isLight ? '#dc2626' : '#f87171';
+    const palette = ['#0ea5e9','#14b8a6','#22c55e','#eab308','#f97316','#ef4444','#a855f7'];
+    const rowCol = idx => {
+      if (cal.rows.length <= 1) return palette[0];
+      const pos = (idx / (cal.rows.length - 1)) * (palette.length - 1);
+      return palette[Math.round(pos)];
+    };
+
+    // 1) Multi-spectrum overlay SVG
+    const minXs = cal.rows.filter(r => r.work.length).map(r => r.work[0].x);
+    const maxXs = cal.rows.filter(r => r.work.length).map(r => r.work[r.work.length - 1].x);
+    const xMin = minXs.length ? Math.min(...minXs) : 380;
+    const xMax = maxXs.length ? Math.max(...maxXs) : 740;
+    const W = 680, Ho = 228, pL = 44, pR = 16, pT = 22, pB = 34;
+    const pW = W - pL - pR, pH = Ho - pT - pB;
+    const ox = x => pL + ((x - xMin) / Math.max(1, xMax - xMin)) * pW;
+    const oy = y => pT + pH - (y / cal.maxGlobalY) * pH;
+    const oTicks = [];
+    for (let t = Math.ceil(xMin / 50) * 50; t <= xMax; t += 50) oTicks.push(t);
+
+    const curvesHtml = cal.rows.map((r, idx) => {
+      if (!r.work.length) return '';
+      const stride = Math.max(1, Math.floor(r.work.length / 400));
+      let d = '';
+      for (let i = 0; i < r.work.length; i += stride){
+        d += (i ? 'L' : 'M') + ox(r.work[i].x).toFixed(1) + ',' + oy(r.work[i].y).toFixed(1);
+      }
+      return `<path d="${d}" fill="none" stroke="${rowCol(idx)}" stroke-width="${r.use?1.7:1.0}" stroke-opacity="${r.use?0.92:0.35}" stroke-linejoin="round"/>`;
+    }).join('');
+
+    const showL2 = cCfg.metric === 'ratioPeak' || cCfg.metric === 'ratioArea';
+    const overlaySvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${Ho}" width="100%" style="display:block;border-radius:8px;background:${cBg}">
+      <rect x="0" y="0" width="${W}" height="${Ho}" fill="${cBg}" rx="8"/>
+      ${oTicks.map(t => `<g><line x1="${ox(t).toFixed(1)}" y1="${pT}" x2="${ox(t).toFixed(1)}" y2="${pT+pH}" stroke="${cGrid}"/><text x="${ox(t).toFixed(1)}" y="${Ho-10}" font-size="9.5" fill="${cTxt}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">${t}</text></g>`).join('')}
+      <line x1="${pL}" y1="${pT+pH}" x2="${W-pR}" y2="${pT+pH}" stroke="${cAxis}"/>
+      <line x1="${ox(cal.l1).toFixed(1)}" y1="${pT}" x2="${ox(cal.l1).toFixed(1)}" y2="${pT+pH}" stroke="${cLine}" stroke-dasharray="4 3" stroke-width="1.2"/>
+      <text x="${ox(cal.l1).toFixed(1)}" y="${pT-6}" font-size="9" font-weight="650" fill="${cLine}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">λ₁ ${cal.l1}</text>
+      ${showL2 ? `<line x1="${ox(cal.l2).toFixed(1)}" y1="${pT}" x2="${ox(cal.l2).toFixed(1)}" y2="${pT+pH}" stroke="${cAcc}" stroke-dasharray="4 3" stroke-width="1.2"/><text x="${ox(cal.l2).toFixed(1)}" y="${pT-6}" font-size="9" font-weight="650" fill="${cAcc}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">λ₂ ${cal.l2}</text>` : ''}
+      ${curvesHtml}
+      <text x="${W-pR}" y="${Ho-10}" font-size="9" fill="${cTxt}" text-anchor="end">nm</text>
+      <text x="14" y="${Ho/2}" font-size="9.5" fill="${cTxt}" text-anchor="middle" transform="rotate(-90 14 ${Ho/2})">强度 (a.u.)</text>
+    </svg>`;
+    cCfg.lastOverlaySvg = overlaySvg;
+
+    // 2) Calibration Linear Fit SVG
+    const Hc = 248, cpL = 54, cpR = 20, cpT = 24, cpB = 38;
+    const cpW = W - cpL - cpR, cpH = Hc - cpT - cpB;
+    const allC = cal.rows.map(r => r.conc).filter(Number.isFinite);
+    const allY = cal.rows.map(r => r.y).filter(Number.isFinite);
+    const maxC = Math.max(1e-6, ...allC), minC = Math.min(0, ...allC);
+    const maxYv = Math.max(1e-6, ...allY), minYv = Math.min(0, ...allY);
+    const xPad = (maxC - minC) * 0.08 || 1;
+    const yPad = (maxYv - minYv) * 0.14 || 0.1;
+    const cx0 = minC - xPad * 0.3, cx1 = maxC + xPad;
+    const cy0 = minYv - yPad * 0.3, cy1 = maxYv + yPad;
+    const fx = c => cpL + ((c - cx0) / (cx1 - cx0)) * cpW;
+    const fy = y => cpT + cpH - ((y - cy0) / (cy1 - cy0)) * cpH;
+
+    const fit = cal.fit;
+    const metricNames = {
+      ratioPeak: `I(${cal.l1}) / I(${cal.l2})`,
+      ratioArea: `Area(${cal.l1}) / Area(${cal.l2})`,
+      single: `I(${cal.l1})`,
+      sv: `I₀/I(${cal.l1}) − 1`
+    };
+    const metricLbl = metricNames[cCfg.metric] || 'Response';
+
+    let fitLineSvg = '', fitBoxSvg = '';
+    if (fit){
+      const lx1 = fit.cMin, lx2 = fit.cMax;
+      fitLineSvg = `<line x1="${fx(lx1).toFixed(1)}" y1="${fy(fit.k*lx1+fit.b).toFixed(1)}" x2="${fx(lx2).toFixed(1)}" y2="${fy(fit.k*lx2+fit.b).toFixed(1)}" stroke="${cLine}" stroke-width="2" stroke-dasharray="5 3"/>`;
+      const signB = fit.b >= 0 ? `+ ${fmtSci(fit.b)}` : `− ${fmtSci(Math.abs(fit.b))}`;
+      const eqTxt = `y = ${fmtSci(fit.k)}x ${signB}`;
+      const r2Txt = `R² = ${fit.r2.toFixed(4)}`;
+      const lodTxt = fit.lod != null ? `LOD = ${fmtSci(fit.lod)} ${cCfg.unit}` : 'LOD: —';
+      fitBoxSvg = `<g>
+        <rect x="${cpL+10}" y="${cpT+6}" width="212" height="52" rx="6" fill="${isLight?'rgba(248,250,252,0.92)':'rgba(16,22,34,0.90)'}" stroke="${cGrid}"/>
+        <text x="${cpL+18}" y="${cpT+22}" font-size="10.5" font-weight="650" fill="${isLight?'#0f172a':'#f1f5f9'}" font-family="ui-monospace,Menlo,monospace">${_esc(eqTxt)}</text>
+        <text x="${cpL+18}" y="${cpT+37}" font-size="10" fill="${cAcc}" font-weight="650" font-family="ui-monospace,Menlo,monospace">${r2Txt}</text>
+        <text x="${cpL+18}" y="${cpT+51}" font-size="10" fill="${cLine}" font-weight="600" font-family="ui-monospace,Menlo,monospace">${_esc(lodTxt)}</text>
+      </g>`;
+    }
+
+    const calSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${Hc}" width="100%" style="display:block;border-radius:8px;background:${cBg}">
+      <rect x="0" y="0" width="${W}" height="${Hc}" fill="${cBg}" rx="8"/>
+      ${[0,0.25,0.5,0.75,1].map(f => {
+        const yv = cy0 + f * (cy1 - cy0), ypx = fy(yv).toFixed(1);
+        const xv = cx0 + f * (cx1 - cx0), xpx = fx(xv).toFixed(1);
+        return `<line x1="${cpL}" y1="${ypx}" x2="${W-cpR}" y2="${ypx}" stroke="${cGrid}"/><text x="${cpL-6}" y="${Number(ypx)+3}" font-size="9" fill="${cTxt}" text-anchor="end" font-family="ui-monospace,Menlo,monospace">${fmtSci(yv)}</text>
+          <line x1="${xpx}" y1="${cpT}" x2="${xpx}" y2="${cpT+cpH}" stroke="${cGrid}"/><text x="${xpx}" y="${Hc-12}" font-size="9" fill="${cTxt}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">${fmtSci(xv)}</text>`;
+      }).join('')}
+      <rect x="${cpL}" y="${cpT}" width="${cpW}" height="${cpH}" fill="none" stroke="${cAxis}"/>
+      ${fitLineSvg}
+      ${cal.rows.map((r, i) => {
+        const xPx = fx(r.conc).toFixed(1), yPx = fy(r.y).toFixed(1), col = rowCol(i);
+        return r.use
+          ? `<circle cx="${xPx}" cy="${yPx}" r="4.5" fill="${col}" stroke="${isLight?'#fff':'#0b0f17'}" stroke-width="1.3"><title>${_esc(r.it.label)}: (${r.conc}, ${fmtSci(r.y)})</title></circle>`
+          : `<circle cx="${xPx}" cy="${yPx}" r="4" fill="none" stroke="${cTxt}" stroke-width="1.3" opacity="0.65"><title>${_esc(r.it.label)} [未参与拟合]</title></circle>`;
+      }).join('')}
+      ${fitBoxSvg}
+      <text x="${cpL+cpW/2}" y="${Hc-1}" font-size="9.5" fill="${cTxt}" text-anchor="middle">浓度 (${_esc(cCfg.unit)})</text>
+      <text x="13" y="${cpT+cpH/2}" font-size="9.5" fill="${cTxt}" text-anchor="middle" transform="rotate(-90 13 ${cpT+cpH/2})">${_esc(metricLbl)}</text>
+    </svg>`;
+    cCfg.lastCalibSvg = calSvg;
+
+    const eqStr = fit ? `y = ${fmtSci(fit.k)}x ${fit.b>=0?'+':'−'} ${fmtSci(Math.abs(fit.b))}` : '需勾选 ≥ 2 个点';
+    box.innerHTML = `${topModeBar}
+      <div class="sp-card">
+        <div class="sp-sec-hd">
+          <span>梯度光谱叠加（${cal.rows.length} 条）</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="xbtn" id="calExpOvlSvg">导出叠加谱 SVG</button>
+          </div>
+        </div>
+        <div class="sp-plot-box">${overlaySvg}</div>
+      </div>
+
+      <div class="sp-diag-grid cal-diag-4">
+        <div class="sp-diag-card"><div class="sp-diag-hd"><span>拟合方程 (${_esc(metricLbl)})</span><b>${_esc(eqStr)}</b></div><div class="sp-diag-sub">${fit?`斜率 k = ${fmtSci(fit.k)} / ${cCfg.unit}`:'至少保留 2 个不同浓度点'}</div></div>
+        <div class="sp-diag-card"><div class="sp-diag-hd"><span>线性相关系数</span><b>${fit?`R² = ${fit.r2.toFixed(4)}`:'—'}</b></div><div class="sp-diag-sub">${fit?(fit.r2>=0.995?'线性极佳，可直接用于工作曲线':fit.r2>=0.98?'线性良好，可尝试取消高浓度饱和点':'线性偏低，请检查饱和或浓度区间'):'—'}</div></div>
+        <div class="sp-diag-card custom"><div class="sp-diag-hd"><span>检出限 LOD (3σ/|k|)</span><b>${fit&&fit.lod!=null?`${fmtSci(fit.lod)} ${_esc(cCfg.unit)}`:'—'}</b></div><div class="sp-diag-sub">${fit&&fit.sigmaSrc?_esc(fit.sigmaSrc):'至少需 3 点估算'}</div></div>
+        <div class="sp-diag-card"><div class="sp-diag-hd"><span>LOQ 与线性范围</span><b>${fit&&fit.loq!=null?`${fmtSci(fit.loq)} ${_esc(cCfg.unit)}`:'—'}</b></div><div class="sp-diag-sub">${fit?`线性区间 ${fit.cMin}–${fit.cMax} ${cCfg.unit} (n=${fit.n})`:'—'}</div></div>
+      </div>
+
+      <div class="sp-card" style="margin-top:11px">
+        <div class="sp-sec-hd">
+          <span>工作曲线与检出限拟合</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="xbtn acc" id="calSyncCie">全部同步到 CIE 轨迹 →</button>
+            <button type="button" class="xbtn" id="calExpCalSvg">导出拟合图 SVG</button>
+            <button type="button" class="xbtn" id="calExpCsv">导出汇总 CSV</button>
+          </div>
+        </div>
+        <div class="sp-plot-box">${calSvg}</div>
+      </div>
+
+      <div class="sp-card" style="margin-top:11px">
+        <div class="sp-sec-hd"><span>各浓度样本明细（勾选参与拟合 · 可直接改浓度）</span><span class="hint" style="margin:0">取消高浓度饱和点即可实时更新 R² 与 LOD</span></div>
+        <div class="pk-tbl cal-tbl">
+          <div class="pk-tr pk-th"><span>拟合</span><span>浓度 (${_esc(cCfg.unit)})</span><span>样本</span><span>响应 y</span><span>CIE (x, y)</span><span></span></div>
+          ${cal.rows.map((r, i) => `
+            <div class="pk-tr">
+              <span><input type="checkbox" class="cal-use" data-cidx="${i}" ${r.use?'checked':''}></span>
+              <span><input type="number" class="cal-conc-in" data-cidx="${i}" value="${r.conc}" step="any"></span>
+              <span title="${_esc(r.it.label)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><i class="sp-dot" style="background:${rowCol(i)}"></i>${_esc(r.it.label)}</span>
+              <span style="font-weight:600">${fmtSci(r.y)}</span>
+              <span>${r.cie?`<i class="sp-dot" style="background:${r.cie.hex}"></i>(${r.cie.x.toFixed(3)}, ${r.cie.y.toFixed(3)})`:'—'}</span>
+              <span><button type="button" class="traj-del" data-cdel="${i}" title="移除该样本">✕</button></span>
+            </div>`).join('')}
+        </div>
+      </div>`;
+
+    box.querySelectorAll('[data-spmode]').forEach(b => { b.onclick = () => setSpecMode(b.dataset.spmode); });
+    box.querySelector('#calExpOvlSvg').onclick = () => {
+      if (!cCfg.lastOverlaySvg) return;
+      triggerBlobDownload(new Blob([cCfg.lastOverlaySvg], { type: 'image/svg+xml;charset=utf-8' }), 'COF_multi_spectra_overlay.svg');
+    };
+    box.querySelector('#calExpCalSvg').onclick = () => {
+      if (!cCfg.lastCalibSvg) return;
+      triggerBlobDownload(new Blob([cCfg.lastCalibSvg], { type: 'image/svg+xml;charset=utf-8' }), 'COF_calibration_LOD.svg');
+    };
+    box.querySelector('#calExpCsv').onclick = () => {
+      const header = ['Sample', `Conc_${cCfg.unit}`, 'UsedInFit', 'Response_Y', 'CIE_x', 'CIE_y'];
+      const lines = [header.join(',')].concat(cal.rows.map(r => [
+        `"${String(r.it.label).replace(/"/g,'""')}"`, r.conc, r.use ? 1 : 0, r.y.toFixed(6),
+        r.cie ? r.cie.x.toFixed(4) : '', r.cie ? r.cie.y.toFixed(4) : ''
+      ].join(',')));
+      triggerBlobDownload(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' }), 'COF_calibration_summary.csv');
+      _toast('已导出多浓度拟合汇总 CSV');
+    };
+    box.querySelector('#calSyncCie').onclick = () => {
+      const pts = cal.rows.filter(r => r.cie).map(r => ({
+        label: `${r.conc} ${cCfg.unit}`,
+        x: r.cie.x,
+        y: r.cie.y,
+        hex: r.cie.hex
+      }));
+      if (!pts.length){ _toast('当前光谱不含 380–780 nm 可见区，无法算 CIE'); return; }
+      _sp.traj = pts.slice(0, 24);
+      saveTraj(_sp.traj);
+      renderSpecRight(document.getElementById('detail'), res);
+      _toast(`已同步 ${pts.length} 个浓度点至右侧 CIE 1931 变色轨迹`);
+    };
+    box.querySelectorAll('.cal-use').forEach(cb => {
+      cb.onchange = () => { _sp.calib.items[Number(cb.dataset.cidx)].use = cb.checked; renderSpecResultsAndRight(); };
+    });
+    box.querySelectorAll('.cal-conc-in').forEach(inp => {
+      inp.onchange = () => {
+        const v = Number(inp.value);
+        if (Number.isFinite(v)){
+          _sp.calib.items[Number(inp.dataset.cidx)].conc = v;
+          renderSpecResultsAndRight();
+        }
+      };
+    });
+    box.querySelectorAll('[data-cdel]').forEach(b => {
+      b.onclick = () => { _sp.calib.items.splice(Number(b.dataset.cdel), 1); renderSpecResultsAndRight(); };
+    });
+  }
+
+  function parseCalibPaste(txt){
+    const mat = parseMultiColMatrix(txt);
+    if (mat.length >= 2){
+      _sp.calib.items = mat.sort((a, b) => a.conc - b.conc);
+      renderSpecFilters(document.getElementById('filters'));
+      renderSpecResultsAndRight();
+      _toast(`已解析 ${mat.length} 列光谱矩阵`);
+      return;
+    }
+    const two = parseTwoColData(txt);
+    if (two.pts.length >= 2){
+      _sp.calib.metric = 'single';
+      _sp.calib.items = two.pts.map((p, i) => ({
+        id: 'pt_' + i,
+        label: `Conc ${p.x}`,
+        conc: p.x,
+        pts: [{ x: _sp.calib.l1 - 2, y: p.y }, { x: _sp.calib.l1, y: p.y }, { x: _sp.calib.l1 + 2, y: p.y }],
+        use: true
+      }));
+      renderSpecFilters(document.getElementById('filters'));
+      renderSpecResultsAndRight();
+      _toast(`已导入 ${two.pts.length} 组 (浓度, 响应值) 数据`);
+    } else {
+      _toast('未识别到多列光谱矩阵或两列浓度-响应表');
+    }
+  }
+
   function renderSpecMain(box, res){
     if (!box) return;
     res = res || getAnalysis();
+    if (_sp.mode === 'calib' || res.mode === 'calib'){
+      renderCalibMain(box, res);
+      return;
+    }
     const cntEl = document.getElementById('cnt');
     if (cntEl) cntEl.textContent = res.work.length ? `已识别 ${res.peaks.length} 个发射峰（${res.minX.toFixed(0)}–${res.maxX.toFixed(0)} nm）` : '等待导入光谱';
 
     if (!res.work.length){
-      box.innerHTML = `<div class="empty">请在左侧选择内置示范谱，或上传 / 粘贴两列发射光谱（波长 nm, 强度）。</div>`;
+      box.innerHTML = `<div class="cal-top-bar"><div class="seg"><button type="button" data-spmode="single" class="on">单谱标峰</button><button type="button" data-spmode="calib">多浓度拟合 · LOD</button></div></div><div class="empty">请在左侧选择内置示范谱，或上传 / 粘贴两列发射光谱（波长 nm, 强度）。</div>`;
+      box.querySelectorAll('[data-spmode]').forEach(b => { b.onclick = () => setSpecMode(b.dataset.spmode); });
       _sp.lastSvg = '';
       return;
     }
@@ -1731,6 +2411,13 @@
       </div>` : '');
 
     box.innerHTML = `
+      <div class="cal-top-bar">
+        <div class="seg">
+          <button type="button" data-spmode="single" class="on">单谱标峰</button>
+          <button type="button" data-spmode="calib">多浓度拟合 · LOD</button>
+        </div>
+        <span class="hint" style="margin:0">单谱自动区分 COF 宽带与 4f 锐峰；切换「多浓度拟合」算线性 R² 与 LOD</span>
+      </div>
       <div class="sp-card">
         <div class="sp-plot-box" id="spPlotBox">${svgStr}</div>
         <div class="pxrd-readout" id="spReadout">将鼠标移入发射光谱查看任意波长即时强度（底部为 380–780 nm 可见光波段色带）</div>
@@ -1751,6 +2438,7 @@
       </div>`;
 
     const svgEl = box.querySelector('#specMainSvg');
+    box.querySelectorAll('[data-spmode]').forEach(b => { b.onclick = () => setSpecMode(b.dataset.spmode); });
     const cross = box.querySelector('#spCrossX');
     const read = box.querySelector('#spReadout');
     if (svgEl && cross && read){
@@ -1844,7 +2532,7 @@
     ctx.stroke();
 
     // Spectral locus wavelength ticks pushed radially outward from white point E
-    const wlMarks = [460, 480, 505, 525, 560, 580, 600, 630, 680];
+    const wlMarks = [465, 485, 505, 525, 555, 580, 605, 650];
     ctx.font = '8.5px ui-monospace, Menlo, monospace';
     ctx.fillStyle = isLight ? '#475569' : '#cbd5e1';
     ctx.textAlign = 'center';
@@ -1900,17 +2588,67 @@
       });
       ctx.stroke();
 
-      traj.forEach((pt, i) => {
-        const cx = px(pt.x), cy = py(pt.y);
+      const pts = traj.map(pt => ({ x: px(pt.x), y: py(pt.y) }));
+      const minGap = 15.5, bMinX = padL + 9, bMaxX = padL + pw - 9, bMinY = padT + 9, bMaxY = padT + ph - 9;
+      const radii = [16, 23, 30];
+      const angles = [-135, -90, -45, 0, 45, 90, 135, 180, -112, -67, 22, 157].map(d => d * Math.PI / 180);
+      const placed = [];
+      const dist = (x1, y1, x2, y2) => Math.hypot(x1 - x2, y1 - y2);
+
+      pts.forEach((p, i) => {
+        const ptClear = pts.every((q, j) => j === i || dist(p.x, p.y, q.x, q.y) >= minGap)
+          && placed.every(b => dist(p.x, p.y, b.bx, b.by) >= minGap)
+          && dist(p.x, p.y, ex, ey) >= 13;
+        if (ptClear){
+          placed.push({ idx: i, px: p.x, py: p.y, bx: p.x, by: p.y, leader: false });
+          return;
+        }
+        let chosen = null, bestCand = null, bestScore = -1;
+        for (const r of radii){
+          for (const a of angles){
+            const cx = p.x + Math.cos(a) * r, cy = p.y + Math.sin(a) * r;
+            if (cx < bMinX || cx > bMaxX || cy < bMinY || cy > bMaxY) continue;
+            const dBadge = placed.length ? Math.min(...placed.map(b => dist(cx, cy, b.bx, b.by))) : 999;
+            const dPts = Math.min(...pts.map(q => dist(cx, cy, q.x, q.y)));
+            const dWhite = dist(cx, cy, ex, ey);
+            const score = Math.min(dBadge, dPts + 4, dWhite + 3);
+            if (score > bestScore){ bestScore = score; bestCand = { cx, cy }; }
+            if (!chosen && dBadge >= minGap && dPts >= 11 && dWhite >= 12){
+              chosen = { cx, cy };
+              break;
+            }
+          }
+          if (chosen) break;
+        }
+        const pick = chosen || bestCand || { cx: Math.max(bMinX, Math.min(bMaxX, p.x)), cy: Math.max(bMinY, Math.min(bMaxY, p.y)) };
+        placed.push({ idx: i, px: p.x, py: p.y, bx: pick.cx, by: pick.cy, leader: true });
+      });
+
+      ctx.strokeStyle = 'rgba(15,23,42,0.55)';
+      ctx.lineWidth = 0.9;
+      placed.forEach(b => {
+        if (!b.leader) return;
+        ctx.beginPath(); ctx.moveTo(b.px, b.py); ctx.lineTo(b.bx, b.by); ctx.stroke();
+      });
+
+      pts.forEach(p => {
         ctx.fillStyle = '#0f172a';
-        ctx.beginPath(); ctx.arc(cx, cy, 7.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(p.x, p.y, 3.2, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.2;
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+      });
+
+      ctx.font = 'bold 8px ui-monospace, Menlo, monospace';
+      ctx.textAlign = 'center';
+      placed.forEach(b => {
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(b.bx, b.by, 6.2, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.1;
         ctx.stroke();
         ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 8.5px ui-monospace, Menlo, monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(String(i + 1), cx, cy + 3);
+        ctx.fillText(String(b.idx + 1), b.bx, b.by + 2.8);
       });
     }
 
@@ -1960,7 +2698,7 @@
         <div class="kv" style="margin-top:8px"><span class="k">相关色温</span><span class="v">${c && c.cct ? c.cct + ' K' : '—（高纯单色 / 窄带光）'}</span></div>
         <div class="wbrow" style="margin-top:8px">
           <button type="button" id="cieSavePng" ${c ? '' : 'disabled'}>导出 CIE 图 (PNG)</button>
-          <button type="button" id="spExpSvgRight" ${_sp.lastSvg ? '' : 'disabled'}>导出光谱图 (SVG)</button>
+          <button type="button" id="spExpSvgRight" ${(_sp.mode === 'calib' ? _sp.calib.lastCalibSvg : _sp.lastSvg) ? '' : 'disabled'}>${_sp.mode === 'calib' ? '导出拟合图 (SVG)' : '导出光谱图 (SVG)'}</button>
         </div>
       </div>
 
@@ -2030,10 +2768,402 @@
   }
 
   function exportSpecSvg(){
+    if (_sp.mode === 'calib'){
+      const svg = _sp.calib.lastCalibSvg || _sp.calib.lastOverlaySvg;
+      if (!svg) return;
+      triggerBlobDownload(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), 'COF_calibration_LOD.svg');
+      _toast('已导出 COF_calibration_LOD.svg');
+      return;
+    }
     if (!_sp.lastSvg) return;
     const fn = (_sp.sampleName || 'COF_PL').replace(/[^\w\-.]+/g, '_') + '_spectrum.svg';
     triggerBlobDownload(new Blob([_sp.lastSvg], { type: 'image/svg+xml;charset=utf-8' }), fn);
     _toast(`已导出 ${fn}`);
+  }
+
+  /* ========================================================================
+   * 4. FTIR 红外特征峰核对与实测叠加弹窗
+   * ======================================================================== */
+  const _ftirLinks = () => (typeof LINKAGES !== 'undefined' ? LINKAGES : global.LINKAGES) || {};
+  const _ftirRules = () => (typeof LINKAGE_FTIR !== 'undefined' ? LINKAGE_FTIR : global.LINKAGE_FTIR) || {};
+  const _ir = {
+    linkId: 'imine',
+    pairLabel: '',
+    xMax: 4000,
+    xMin: 400,
+    yMode: 'T', /* T | A */
+    expPts: null,
+    expName: '',
+    lastSvg: ''
+  };
+
+  function detectFtirYMode(pts){
+    if (!pts || !pts.length) return 'T';
+    const ys = pts.map(p => p.y).slice().sort((a, b) => a - b);
+    const med = ys[Math.floor(ys.length * 0.5)];
+    const p80 = ys[Math.floor(ys.length * 0.8)];
+    const mn = ys[0], mx = ys[ys.length - 1];
+    if (med > mn + 0.52 * (mx - mn) || (p80 > 50 && mn >= -2 && mx <= 110)) return 'T';
+    return 'A';
+  }
+
+  function buildDemoFtir(linkId){
+    const rule = _ftirRules()[linkId];
+    const emerge = (rule && rule.emerge) || [];
+    const vanish = (rule && rule.vanish) || [];
+    const out = ['# Wavenumber(cm-1), Transmittance(%T)'];
+    const skel = [
+      { mu: 1598, w: 22, amp: 24 },
+      { mu: 1502, w: 24, amp: 28 },
+      { mu: 1412, w: 22, amp: 14 },
+      { mu: 1175, w: 24, amp: 12 },
+      { mu: 828,  w: 22, amp: 20 }
+    ];
+    for (let x = 4000; x >= 400; x -= 4){
+      let t = 93.5 - 0.0008 * (4000 - x);
+      for (const s of skel){
+        const d = x - s.mu;
+        t -= s.amp / (1 + (4 * d * d) / (s.w * s.w));
+      }
+      emerge.forEach((b, idx) => {
+        const mu = (b.range[0] + b.range[1]) / 2;
+        const w = Math.max(20, (b.range[1] - b.range[0]) * 0.9);
+        const amp = b.key ? (44 - idx * 3) : 26;
+        const d = x - mu;
+        t -= amp / (1 + (4 * d * d) / (w * w));
+      });
+      vanish.forEach(b => {
+        const mu = (b.range[0] + b.range[1]) / 2;
+        const d = x - mu;
+        t -= 2.5 / (1 + (4 * d * d) / (30 * 30));
+      });
+      t = Math.max(8, Math.min(98, t + Math.sin(x * 0.13) * 0.35));
+      out.push(`${x},${t.toFixed(2)}`);
+    }
+    return out.join('\n');
+  }
+
+  function evaluateFtir(pts, rule, yMode){
+    if (!pts || pts.length < 5 || !rule) return null;
+    const vis = pts.filter(p => p.x >= 400 && p.x <= 4000);
+    if (vis.length < 5) return null;
+    const ys = vis.map(p => p.y);
+    const minY = Math.min(...ys), maxY = Math.max(...ys);
+    const span = Math.max(1e-6, maxY - minY);
+    const depth = p => (yMode === 'T' ? ((maxY - p.y) / span) * 100 : ((p.y - minY) / span) * 100);
+
+    const checkBand = (b, isVanish) => {
+      const [lo, hi] = b.range;
+      const pad = 10;
+      const inWin = [];
+      for (let i = 0; i < vis.length; i++){
+        const x = vis[i].x;
+        if (x < lo - pad || x > hi + pad) continue;
+        const d = depth(vis[i]);
+        const dL = i > 0 ? depth(vis[i - 1]) : d;
+        const dR = i < vis.length - 1 ? depth(vis[i + 1]) : d;
+        inWin.push({ x, d, isLocMax: d >= dL && d >= dR && d > 12 });
+      }
+      const locMax = inWin.filter(u => u.isLocMax).sort((a, b2) => b2.d - a.d)[0];
+      const strictMax = inWin.filter(u => u.x >= lo && u.x <= hi).sort((a, b2) => b2.d - a.d)[0];
+      const best = locMax || strictMax || { x: (lo + hi) / 2, d: 0, isLocMax: false };
+
+      if (!isVanish){
+        const hit = best.d >= 18;
+        return { ...b, hit, peakX: best.x, depth: best.d, status: hit ? `✓ 已检出 ${Math.round(best.x)} cm⁻¹` : '未见明显吸收' };
+      }
+      const residue = best.isLocMax && best.d >= 26;
+      const slight = best.isLocMax && best.d >= 14 && best.d < 26;
+      return {
+        ...b,
+        clean: !residue,
+        slight,
+        peakX: best.x,
+        depth: best.d,
+        status: residue ? `⚠ 检出较强残留 (${Math.round(best.x)})`
+          : slight ? `微量残留 (${Math.round(best.x)})`
+          : '✓ 已基本消失'
+      };
+    };
+
+    const emergeRows = (rule.emerge || []).map(b => checkBand(b, false));
+    const vanishRows = (rule.vanish || []).map(b => checkBand(b, true));
+    return {
+      emergeHits: emergeRows.filter(r => r.hit).length,
+      emergeTotal: emergeRows.length,
+      vanishClean: vanishRows.filter(r => r.clean).length,
+      vanishTotal: vanishRows.length,
+      emergeRows,
+      vanishRows
+    };
+  }
+
+  function ensureFtirDialogShell(){
+    const dlg = document.getElementById('ftirDlg');
+    if (!dlg) return null;
+    if (dlg.dataset.built === '1') return dlg;
+    dlg.dataset.built = '1';
+    dlg.innerHTML = `
+      <div class="xdlg-hd">
+        <div class="xdlg-title">
+          <h3 id="ftirTitle">FTIR 成键特征峰核对</h3>
+          <span class="xdlg-sub" id="ftirMeta">核对原料峰消失与新键峰生成（波数从左至右 4000 → 400 cm⁻¹）</span>
+        </div>
+        <button type="button" class="cdlg-x" id="ftirClose" aria-label="关闭">✕</button>
+      </div>
+      <div class="xdlg-bar">
+        <div class="xgrp">
+          <span class="xglbl">波数范围</span>
+          <button type="button" class="xbtn on" data-fr="4000,400">4000–400 全谱</button>
+          <button type="button" class="xbtn" data-fr="2000,900">2000–900 成键区</button>
+        </div>
+        <div class="xgrp">
+          <span class="xglbl">纵轴</span>
+          <button type="button" class="xbtn on" data-fym="T">透过率 %T</button>
+          <button type="button" class="xbtn" data-fym="A">吸光度 Abs</button>
+        </div>
+        <div class="xgrp">
+          <button type="button" class="xbtn acc" id="ftirExpSvg">导出 SVG</button>
+        </div>
+      </div>
+      <div class="pxrd-body">
+        <div class="pxrd-plot-wrap" id="ftirPlotWrap"></div>
+        <div class="pxrd-readout" id="ftirReadout">导入实测 FTIR 谱图或载入示例谱，鼠标悬停查看任意波数读数</div>
+        <div id="ftirCheckMsg"></div>
+        <div class="pxrd-exp-box">
+          <div class="pxrd-exp-hd">
+            <b>导入实测 FTIR（.txt / .csv / .dpt / .dat，纯本地解析）</b>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <label class="xbtn" style="cursor:pointer">选择文件<input type="file" id="ftirFile" accept=".txt,.csv,.tsv,.dat,.dpt,.xy,.asc" hidden></label>
+              <button type="button" class="xbtn" id="ftirDemoBtn">载入示例实测谱</button>
+              <button type="button" class="xbtn" id="ftirClrExp" style="display:none">清除实测</button>
+            </div>
+          </div>
+          <div class="pxrd-drop" id="ftirDrop">
+            <textarea id="ftirPaste" rows="3" placeholder="直接拖拽 FTIR 数据文件到这里，或粘贴两列数据（波数 cm⁻¹, %T 或 Abs）：如 1620, 42.5"></textarea>
+          </div>
+        </div>
+        <div id="ftirBandTbl" style="margin-top:9px"></div>
+      </div>
+      <div class="xdlg-ft">
+        <span class="hint" id="ftirHint" style="margin:0">波数区间按常见芳香 COF / MOF 红外标定汇总；干燥压片或 ATR 测试结果仅在本地计算，不上传服务器。</span>
+      </div>`;
+
+    dlg.querySelector('#ftirClose').onclick = () => dlg.close();
+    dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+    dlg.querySelectorAll('[data-fr]').forEach(b => {
+      b.onclick = () => {
+        const [hi, lo] = b.dataset.fr.split(',').map(Number);
+        _ir.xMax = hi; _ir.xMin = lo;
+        dlg.querySelectorAll('[data-fr]').forEach(x => x.classList.toggle('on', x === b));
+        renderFtirModalBody();
+      };
+    });
+    dlg.querySelectorAll('[data-fym]').forEach(b => {
+      b.onclick = () => {
+        _ir.yMode = b.dataset.fym;
+        dlg.querySelectorAll('[data-fym]').forEach(x => x.classList.toggle('on', x === b));
+        renderFtirModalBody();
+      };
+    });
+    const loadFtirTxt = (txt, label) => {
+      const p = parseTwoColData(txt);
+      if (p.pts.length < 5){ _toast('未识别到有效两列 FTIR 数据（至少需 5 点）'); return; }
+      _ir.expPts = p.pts;
+      _ir.expName = label || '实测 FTIR';
+      _ir.yMode = detectFtirYMode(p.pts);
+      dlg.querySelectorAll('[data-fym]').forEach(x => x.classList.toggle('on', x.dataset.fym === _ir.yMode));
+      renderFtirModalBody();
+    };
+    dlg.querySelector('#ftirFile').onchange = e => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => loadFtirTxt(rd.result, f.name);
+      rd.readAsText(f);
+      e.target.value = '';
+    };
+    const drop = dlg.querySelector('#ftirDrop');
+    drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('drag'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
+    drop.addEventListener('drop', e => {
+      e.preventDefault(); drop.classList.remove('drag');
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f){ const rd = new FileReader(); rd.onload = () => loadFtirTxt(rd.result, f.name); rd.readAsText(f); }
+    });
+    let irT = null;
+    dlg.querySelector('#ftirPaste').addEventListener('input', e => {
+      clearTimeout(irT);
+      const val = e.target.value;
+      irT = setTimeout(() => {
+        if (!val.trim()) return;
+        const p = parseTwoColData(val);
+        if (p.pts.length >= 5) loadFtirTxt(val, '粘贴实测 FTIR');
+      }, 240);
+    });
+    dlg.querySelector('#ftirDemoBtn').onclick = () => {
+      const txt = buildDemoFtir(_ir.linkId);
+      dlg.querySelector('#ftirPaste').value = txt.split('\n').slice(0, 2).join('\n') + '\n...';
+      loadFtirTxt(txt, '示例实测 FTIR 谱');
+      _toast('已载入对应连接键示例 FTIR 谱（可切 2000–900 放大查看）');
+    };
+    dlg.querySelector('#ftirClrExp').onclick = () => {
+      _ir.expPts = null; _ir.expName = '';
+      dlg.querySelector('#ftirPaste').value = '';
+      renderFtirModalBody();
+    };
+    dlg.querySelector('#ftirExpSvg').onclick = () => {
+      if (!_ir.lastSvg) return;
+      triggerBlobDownload(new Blob([_ir.lastSvg], { type: 'image/svg+xml;charset=utf-8' }), `COF_${_ir.linkId}_FTIR.svg`);
+      _toast(`已导出 COF_${_ir.linkId}_FTIR.svg`);
+    };
+    return dlg;
+  }
+
+  function renderFtirModalBody(){
+    const dlg = document.getElementById('ftirDlg');
+    if (!dlg) return;
+    const rule = _ftirRules()[_ir.linkId];
+    if (!rule) return;
+
+    const hasExp = !!(_ir.expPts && _ir.expPts.length);
+    dlg.querySelector('#ftirClrExp').style.display = hasExp ? 'inline-flex' : 'none';
+
+    const W = 740, H = 264, padL = 46, padR = 16, padT = 46, padB = 34;
+    const pw = W - padL - padR, ph = H - padT - padB;
+    const xMax = _ir.xMax, xMin = _ir.xMin;
+    const px = x => padL + ((xMax - x) / Math.max(1, xMax - xMin)) * pw; // IR inverted axis!
+
+    const isLight = _theme() === 'light';
+    const cBg = isLight ? '#ffffff' : '#0e131e';
+    const cGrid = isLight ? '#e2e8f0' : '#222b3d';
+    const cAxis = isLight ? '#94a3b8' : '#465572';
+    const cTxt = isLight ? '#475569' : '#94a3b8';
+    const cCurve = isLight ? '#0f172a' : '#e2e8f0';
+    const cEm = isLight ? '#059669' : '#34d399';
+    const cVa = isLight ? '#dc2626' : '#f87171';
+
+    const visPts = hasExp ? _ir.expPts.filter(p => p.x >= xMin && p.x <= xMax) : [];
+    const ys = visPts.length ? visPts.map(p => p.y) : [0, 100];
+    const mnY = Math.min(...ys), mxY = Math.max(...ys);
+    const yLo = _ir.yMode === 'T' ? Math.max(0, Math.floor(mnY / 5) * 5 - 4) : Math.min(0, mnY);
+    const yHi = _ir.yMode === 'T' ? Math.min(104, Math.ceil(mxY / 5) * 5 + 3) : Math.max(0.1, mxY * 1.08);
+    const py = y => padT + ph - ((y - yLo) / Math.max(1e-6, yHi - yLo)) * ph;
+
+    // Shaded bands (emerge = green, vanish = red) with non-overlapping labels
+    const allBands = []
+      .concat((rule.vanish || []).map(b => ({ ...b, kind: 'vanish' })))
+      .concat((rule.emerge || []).map(b => ({ ...b, kind: 'emerge' })))
+      .filter(b => b.range[1] >= xMin && b.range[0] <= xMax)
+      .sort((a, b) => b.range[1] - a.range[1]);
+
+    const tierYs = [11, 22, 33, 43], tierRight = tierYs.map(() => -1e9);
+    let bandsSvg = '';
+    allBands.forEach(b => {
+      const hiC = Math.min(xMax, b.range[1]), loC = Math.max(xMin, b.range[0]);
+      const xL = px(hiC), xR = px(loC), bw = Math.max(4, xR - xL), xMid = (xL + xR) / 2;
+      const col = b.kind === 'emerge' ? cEm : cVa;
+      bandsSvg += `<rect x="${xL.toFixed(1)}" y="${padT}" width="${bw.toFixed(1)}" height="${ph}" fill="${col}" fill-opacity="0.14" stroke="${col}" stroke-opacity="0.35" stroke-dasharray="2 2"/>`;
+      let estW = 8;
+      for (const ch of String(b.label || '')) estW += ch.charCodeAt(0) > 127 ? 9.2 : 5.4;
+      const halfW = estW / 2;
+      const lx = Math.max(padL + halfW, Math.min(W - padR - halfW, xMid));
+      let tier = tierRight.findIndex(r => lx - halfW >= r + 6);
+      if (tier < 0){
+        tier = 0;
+        for (let t = 1; t < tierRight.length; t++) if (tierRight[t] < tierRight[tier]) tier = t;
+      }
+      tierRight[tier] = lx + halfW;
+      const ty = tierYs[tier];
+      bandsSvg += `<line x1="${xMid.toFixed(1)}" y1="${ty + 2}" x2="${xMid.toFixed(1)}" y2="${padT}" stroke="${col}" stroke-opacity="0.45" stroke-width="0.9"/>`;
+      bandsSvg += `<text x="${lx.toFixed(1)}" y="${ty}" font-size="8.5" font-weight="600" fill="${col}" text-anchor="middle">${_esc(b.label)}</text>`;
+    });
+
+    const step = (xMax - xMin) <= 1200 ? 100 : 500;
+    const ticks = [];
+    for (let t = Math.floor(xMax / step) * step; t >= xMin; t -= step) ticks.push(t);
+
+    let pathD = '';
+    if (visPts.length){
+      const rev = visPts.slice().sort((a, b) => b.x - a.x);
+      const stride = Math.max(1, Math.floor(rev.length / 950));
+      for (let i = 0; i < rev.length; i += stride){
+        pathD += (i ? 'L' : 'M') + px(rev[i].x).toFixed(1) + ',' + py(rev[i].y).toFixed(1);
+      }
+    }
+
+    const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" id="ftirPlotSvg" style="display:block;border-radius:8px;background:${cBg}">
+      <rect x="0" y="0" width="${W}" height="${H}" fill="${cBg}" rx="8"/>
+      ${ticks.map(t => `<g><line x1="${px(t).toFixed(1)}" y1="${padT}" x2="${px(t).toFixed(1)}" y2="${padT+ph}" stroke="${cGrid}"/><text x="${px(t).toFixed(1)}" y="${H-10}" font-size="9.5" fill="${cTxt}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">${t}</text></g>`).join('')}
+      ${bandsSvg}
+      <line x1="${padL}" y1="${padT+ph}" x2="${W-padR}" y2="${padT+ph}" stroke="${cAxis}"/>
+      <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT+ph}" stroke="${cAxis}"/>
+      ${pathD ? `<path d="${pathD}" fill="none" stroke="${cCurve}" stroke-width="1.65" stroke-linejoin="round"/>`
+        : `<text x="${padL+pw/2}" y="${padT+ph/2}" font-size="11.5" fill="${cTxt}" text-anchor="middle">已标出特征峰区间（绿=应长出，红=应消失）· 请下方导入或载入示例谱</text>`}
+      <text x="${padL+pw/2}" y="${H-1}" font-size="9.5" fill="${cTxt}" text-anchor="middle">波数 ν (cm⁻¹)</text>
+      <text x="14" y="${padT+ph/2}" font-size="9.5" fill="${cTxt}" text-anchor="middle" transform="rotate(-90 14 ${padT+ph/2})">${_ir.yMode === 'T' ? '透过率 (%T)' : '吸光度 (Abs)'}</text>
+      <line id="ftirCrossX" x1="0" y1="${padT}" x2="0" y2="${padT+ph}" stroke="${cTxt}" stroke-dasharray="3 3" stroke-opacity="0" stroke-width="1"/>
+    </svg>`;
+
+    _ir.lastSvg = svgStr;
+    const wrap = dlg.querySelector('#ftirPlotWrap');
+    wrap.innerHTML = svgStr;
+    const svgEl = wrap.querySelector('svg');
+    const cross = wrap.querySelector('#ftirCrossX');
+    const readout = dlg.querySelector('#ftirReadout');
+    svgEl.addEventListener('mousemove', e => {
+      const rect = svgEl.getBoundingClientRect();
+      const sx = ((e.clientX - rect.left) / rect.width) * W;
+      if (sx < padL || sx > W - padR){ cross.setAttribute('stroke-opacity', '0'); return; }
+      const nu = xMax - ((sx - padL) / pw) * (xMax - xMin);
+      const val = visPts.length ? interpolateAt(visPts, nu) : null;
+      cross.setAttribute('x1', sx.toFixed(1));
+      cross.setAttribute('x2', sx.toFixed(1));
+      cross.setAttribute('stroke-opacity', '0.55');
+      readout.innerHTML = `<b>ν = ${nu.toFixed(1)} cm⁻¹</b>` + (val != null ? ` · ${_ir.yMode === 'T' ? '%T' : 'Abs'} = ${val.toFixed(2)}` : ' · 未载入实测谱');
+    });
+    svgEl.addEventListener('mouseleave', () => cross.setAttribute('stroke-opacity', '0'));
+
+    const ev = hasExp ? evaluateFtir(_ir.expPts, rule, _ir.yMode) : null;
+    const msgBox = dlg.querySelector('#ftirCheckMsg');
+    if (ev){
+      const allGood = ev.emergeHits === ev.emergeTotal && ev.vanishClean === ev.vanishTotal;
+      const cls = allGood ? 'g' : ev.emergeHits > 0 ? 'y' : 'r';
+      msgBox.innerHTML = `<div class="msg ${cls}" style="margin-top:8px">
+        <b>自动成键判读（${_esc(_ir.expName)}）：新生特征峰 ${ev.emergeHits}/${ev.emergeTotal} · 原料残留消除 ${ev.vanishClean}/${ev.vanishTotal}</b>
+        <span class="fx">${rule.tip}</span>
+      </div>`;
+    } else {
+      msgBox.innerHTML = '';
+    }
+
+    const tblRows = []
+      .concat((ev ? ev.emergeRows : (rule.emerge || [])).map(r => ({ ...r, kind: 'emerge' })))
+      .concat((ev ? ev.vanishRows : (rule.vanish || [])).map(r => ({ ...r, kind: 'vanish' })));
+    dlg.querySelector('#ftirBandTbl').innerHTML = `<div class="pk-tbl sp-tbl ftir-tbl">
+      <div class="pk-tr pk-th"><span>期望</span><span>官能团</span><span>波数窗 (cm⁻¹)</span><span>实测判定</span><span>化学说明</span></div>
+      ${tblRows.map(r => `<div class="pk-tr">
+        <span><span class="ftir-tag ${r.kind}">${r.kind==='emerge'?'↑ 应长出':'↓ 应消失'}</span></span>
+        <span style="font-weight:600">${_esc(r.label)}</span>
+        <span>${r.range[0]}–${r.range[1]}</span>
+        <span style="font-weight:600;color:${r.status?(r.hit||r.clean?'var(--g-tx)':'var(--y-tx)'):'var(--tx3)'}">${r.status ? _esc(r.status) : '待导入实测'}</span>
+        <span class="sp-note">${_esc(r.note)}</span>
+      </div>`).join('')}
+    </div>`;
+  }
+
+  function openFtirModal(linkId, pairLabel){
+    const L = _ftirLinks()[linkId];
+    const rule = _ftirRules()[linkId];
+    if (!L || !rule){ _toast('暂未收录该连接键 FTIR 规则'); return; }
+    const dlg = ensureFtirDialogShell();
+    if (!dlg) return;
+    _ir.linkId = linkId;
+    _ir.pairLabel = pairLabel || L.name;
+    dlg.querySelector('#ftirTitle').textContent = `${_ir.pairLabel} · ${L.name} FTIR 核对`;
+    dlg.querySelector('#ftirMeta').textContent = rule.tip;
+    renderFtirModalBody();
+    if (!dlg.open) dlg.showModal();
   }
 
   function onThemeChange(){
@@ -2048,22 +3178,31 @@
     if (dlgPx && dlgPx.open){
       renderPxrdModalPlot();
     }
+    const dlgIr = document.getElementById('ftirDlg');
+    if (dlgIr && dlgIr.open){
+      renderFtirModalBody();
+    }
   }
 
   global.LabTools = {
     parseTwoColData,
+    parseMultiColMatrix,
     expandCifSupercell,
     load3Dmol,
     open3dModal,
     pxrdProfile,
     pxrdMiniSvg,
     openPxrdModal,
+    openFtirModal,
     CIE_CMF_5NM,
     LN_EM_DB,
     SPEC_DEMOS,
     computeCIE,
     analyzeSpectrum,
     getAnalysis,
+    setSpecMode,
+    loadCalibDemo,
+    computeCalibration,
     drawCieCanvas,
     renderSpecFilters,
     renderSpecMain,

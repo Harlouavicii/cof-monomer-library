@@ -555,7 +555,7 @@
   .cdlg-btn.prim:hover{background:var(--acc-bd); color:var(--tx)}
 
   /* ---------- 3D 预览 / PXRD 对比弹窗 ---------- */
-  dialog.cdlg.xdlg{width:min(860px, calc(100vw - 24px)); max-height:90vh}
+  dialog.cdlg.xdlg{width:min(860px, calc(100vw - 24px)); max-height:92vh}
   .xdlg-hd{
     display:flex; align-items:flex-start; justify-content:space-between; gap:12px;
     padding:12px 16px; border-bottom:1px solid var(--line); background:var(--panel2);
@@ -609,7 +609,7 @@
   .pxrd-mini-hd span:first-child{font-weight:650; color:var(--tx2)}
   .pxrd-mini-meta{font-size:9.5px; color:var(--acc-tx); font-family:ui-monospace,Menlo,monospace}
 
-  .pxrd-body{padding:12px 16px; max-height:68vh; overflow-y:auto}
+  .pxrd-body{padding:12px 16px; max-height:calc(92vh - 146px); overflow-y:auto}
   .pxrd-plot-wrap{border:1px solid var(--line); border-radius:9px; overflow:hidden; background:var(--bg2)}
   .pxrd-readout{
     margin-top:6px; font-size:11px; color:var(--tx2);
@@ -657,7 +657,7 @@
   }
   .sp-diag-card.custom{border-left-color:var(--purple)}
   .sp-diag-hd{display:flex; flex-direction:column; gap:2px; margin-bottom:4px; font-size:10.5px; color:var(--tx3)}
-  .sp-diag-hd b{color:var(--acc-tx); font-size:13.5px; font-family:ui-monospace,Menlo,monospace; white-space:nowrap}
+  .sp-diag-hd b{color:var(--acc-tx); font-size:13px; font-family:ui-monospace,Menlo,monospace; white-space:normal; word-break:break-word; line-height:1.35}
   .sp-diag-sub{font-size:10.5px; color:var(--tx2); line-height:1.45}
   .sp-dropzone{
     display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
@@ -679,6 +679,46 @@
   .cie-sub{font-size:10.5px; color:var(--tx3); margin-top:1px}
   .cie-traj-add{display:flex; gap:6px; align-items:center}
   .cie-traj-add .search{flex:1; min-width:0; padding:5px 9px}
+  .ftir-row{display:flex; flex-direction:column; gap:4px; margin-bottom:7px}
+  .ftir-lbl{font-size:10.5px; color:var(--tx3); font-weight:600}
+  .ftir-bands{display:flex; flex-wrap:wrap; gap:5px}
+  .ftir-tag{
+    display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:5px;
+    font-size:10.5px; line-height:1.45; border:1px solid;
+  }
+  .ftir-tag b{font-family:ui-monospace,Menlo,monospace; font-size:10px; font-weight:600}
+  .ftir-tag.emerge{background:var(--g-bg); border-color:var(--g-bd); color:var(--g-tx)}
+  .ftir-tag.emerge.key{font-weight:600}
+  .ftir-tag.vanish{background:var(--r-bg); border-color:var(--r-bd); color:var(--r-tx)}
+  .ftir-tbl .pk-tr{grid-template-columns:76px 96px 88px 136px 1fr}
+  .cal-top-bar{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:11px}
+  .cal-diag-4{grid-template-columns:repeat(2, minmax(0, 1fr))}
+  .cal-sel{
+    max-width:136px; padding:4px 6px; border-radius:6px; border:1px solid var(--line2);
+    background:var(--bg2); color:var(--tx); font-size:11px; font-family:inherit;
+  }
+  .cal-num{
+    width:72px; padding:4px 6px; border-radius:6px; border:1px solid var(--line2);
+    background:var(--bg2); color:var(--tx); font-size:11px; font-family:ui-monospace,Menlo,monospace;
+  }
+  .cal-tbl .pk-tr{grid-template-columns:42px 78px 1fr 78px 128px 28px}
+  .cal-conc-in{
+    width:68px; padding:2px 5px; border-radius:5px; border:1px solid var(--line2);
+    background:var(--bg2); color:var(--tx); font-size:11px; font-family:ui-monospace,Menlo,monospace;
+  }
+  .mtabs{
+    display:none; grid-template-columns:1fr 1fr; gap:6px; padding:8px 12px;
+    background:var(--panel-glass); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line); position:sticky; top:0; z-index:18; flex-shrink:0;
+  }
+  .mtabs button{
+    padding:7px 10px; border-radius:8px; border:1px solid var(--line2); background:var(--panel);
+    color:var(--tx2); font-size:12px; font-weight:600; font-family:inherit; cursor:pointer;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:.14s;
+  }
+  .mtabs button.on{
+    background:var(--acc-bg2); border-color:var(--acc-bd); color:var(--acc-tx);
+  }
   .traj-row{
     display:flex; align-items:center; gap:7px; padding:5px 8px; border-radius:6px;
     background:var(--bg2); border:1px solid var(--line); margin-bottom:5px; font-size:11px;
@@ -1104,24 +1144,40 @@
     #detail{grid-column:1/-1; border-left:none; border-top:1px solid var(--line); max-height:none}
   }
   @media(max-width:760px){
-    body{overflow:auto; height:auto}
-    main{display:block}
-    main.rail-collapsed #filters{display:none}
-    .vswitch{order:3; width:100%; justify-content:center; margin:0}
-    .col{overflow:visible; max-height:none; padding:14px}
+    html,body{max-width:100%; overflow-x:clip}
+    body{overflow-y:auto; height:auto; min-height:100vh}
+    main{display:block; width:100%}
+    .mtabs{display:grid}
+    #filters{display:none; border-right:none; border-bottom:1px solid var(--line)}
+    main.m-f-open #filters{display:block}
+    body.m-lib #detail{display:none}
+    body.m-rx #filters, body.m-rx #results{display:none}
+    .vswitch{order:3; width:100%; display:flex; margin:0}
+    .vswitch button{flex:1 1 auto; justify-content:center; padding:5px 5px; font-size:11px; gap:4px; min-width:0}
+    .vswitch .vico{display:none}
+    .vswitch .vcnt{font-size:9.5px; padding:0 4px}
+    .col{overflow:visible; max-height:none; padding:12px}
     #results{padding-top:0}
-    .rtop{margin:0 -14px 12px; padding:12px 14px 10px}
-    header{padding:10px 14px; gap:10px}
+    .rtop{margin:0 -12px 10px; padding:10px 12px}
+    .rtop-tools{gap:5px}
+    .pickbar{flex-wrap:wrap}
+    .feedpresets{margin-left:0; width:100%; flex-wrap:wrap}
+    header{padding:9px 12px; gap:8px}
     .hdr-actions{margin-left:auto}
     .chip{white-space:normal; max-width:100%}
-    #filters{border-right:none; border-bottom:1px solid var(--line)}
-    #detail{border-top:1px solid var(--line)}
+    #detail{border-left:none; border-top:none}
     .cards{grid-template-columns:1fr}
     .slots.s3{grid-template-columns:1fr 1fr}
     .cif-actions{grid-template-columns:1fr 1fr}
     .cif-actions [data-cif]{grid-column:1/-1}
-    .sp-diag-grid{grid-template-columns:1fr}
+    .sp-diag-grid,.cal-diag-4{grid-template-columns:1fr}
     .sp-tbl .pk-tr{grid-template-columns:1fr 1fr}
+    .ftir-tbl .pk-tr{grid-template-columns:64px minmax(0,1fr) 78px minmax(0,1fr)}
+    .ftir-tbl .pk-tr > span:nth-child(5){grid-column:1/-1; font-size:10.5px; color:var(--tx3)}
+    .ftir-tbl .pk-th > span:nth-child(5){display:none}
+    .cal-tbl .pk-tr{grid-template-columns:36px 66px 1fr 66px 26px}
+    .cal-tbl .pk-tr > span:nth-child(5){display:none}
+    dialog.cdlg.xdlg{width:calc(100vw - 12px); max-height:92vh}
     .mrow .mtags{display:none}
   }
 </style>
@@ -1153,6 +1209,11 @@
   </div>
 </header>
 
+<nav class="mtabs" id="mtabs" aria-label="移动端面板切换">
+  <button type="button" data-mt="lib" class="on">单体库</button>
+  <button type="button" data-mt="rx">反应台 · 结果</button>
+</nav>
+
 <main>
   <!-- ============ 左：筛选 ============ -->
   <aside class="col" id="filters"></aside>
@@ -1180,6 +1241,7 @@
 <dialog id="customDlg" class="cdlg" aria-labelledby="customDlgTitle"></dialog>
 <dialog id="mol3dDlg" class="cdlg xdlg" aria-labelledby="mol3dTitle"></dialog>
 <dialog id="pxrdDlg" class="cdlg xdlg" aria-labelledby="pxrdTitle"></dialog>
+<dialog id="ftirDlg" class="cdlg xdlg" aria-labelledby="ftirTitle"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="data.js"></script>
@@ -1279,6 +1341,8 @@ const S = {
   showStruct: (()=>{ try{ return localStorage.getItem('cof-show-struct') !== '0'; }catch(e){ return true; } })(),
   railCollapsed: (()=>{ try{ return localStorage.getItem('cof-rail-collapsed') === '1'; }catch(e){ return false; } })(),
   listMode: (()=>{ try{ return localStorage.getItem('cof-list-mode') === '1'; }catch(e){ return false; } })(),
+  mFiltersOpen: false,
+  mtab: 'lib',
   slots: [null, null],
   active: 0,
   detail: null,
@@ -1748,6 +1812,30 @@ function recipeHtml(ms, prod){
   </details>`;
 }
 
+function ftirHtml(ms, r){
+  const rule = typeof LINKAGE_FTIR !== 'undefined' ? LINKAGE_FTIR[r.link] : null;
+  const L = LINKAGES[r.link];
+  if(!rule || !L) return '';
+  const emStr = (rule.emerge||[]).map(b =>
+    `<span class="ftir-tag emerge${b.key?' key':''}">${escHtml(b.label)} <b>${b.range[0]}–${b.range[1]}</b></span>`
+  ).join('');
+  const vaStr = (rule.vanish||[]).map(b =>
+    `<span class="ftir-tag vanish">${escHtml(b.label)} <b>${b.range[0]}–${b.range[1]}</b></span>`
+  ).join('');
+  return `<details class="rxdet" open>
+    <summary>
+      <span class="sum-l">FTIR 红外成键判定 <span class="badge ok">${escHtml(L.name)}</span></span>
+      <span class="sum-meta">出锅第一步核验</span>
+    </summary>
+    <div class="rxdet-body ftir-box">
+      <div class="ftir-row"><span class="ftir-lbl">↑ 应新生特征峰 (cm⁻¹)</span><div class="ftir-bands">${emStr}</div></div>
+      <div class="ftir-row"><span class="ftir-lbl">↓ 应消失原料峰 (cm⁻¹)</span><div class="ftir-bands">${vaStr}</div></div>
+      <div class="hint" style="margin:6px 0 9px">${escHtml(rule.tip)}</div>
+      <button type="button" class="cifbtn sec" data-ftir="${r.link}">∿ 导入实测 FTIR 谱图自动标峰核对</button>
+    </div>
+  </details>`;
+}
+
 /* ---- CIF 文本按需加载：cif.js 有两兆，不点下载就不拉 ---- */
 function loadCifDb(){
   if(window.CIF_DB) return Promise.resolve();
@@ -1849,13 +1937,42 @@ function activeFilterCount(){
   if(S.view === 'spec') return 0;
   return S.links.size + S.roles.size + S.topos.size + S.anchors.size + (S.onlyLit ? 1 : 0) + (S.onlyChiral ? 1 : 0) + (S.q ? 1 : 0);
 }
+function isMobileNarrow(){
+  return !!(window.matchMedia && window.matchMedia('(max-width:760px)').matches);
+}
+function applyMobileTab(){
+  const t = S.mtab === 'rx' ? 'rx' : 'lib';
+  document.body.classList.toggle('m-lib', t !== 'rx');
+  document.body.classList.toggle('m-rx', t === 'rx');
+  const nav = document.getElementById('mtabs');
+  if(!nav) return;
+  const bLib = nav.querySelector('[data-mt="lib"]');
+  const bRx = nav.querySelector('[data-mt="rx"]');
+  if(bLib){
+    bLib.classList.toggle('on', t !== 'rx');
+    bLib.textContent = S.view === 'spec' ? '光谱 · 拟合'
+      : S.view === 'lig' ? `配体库 (${LIGANDS.length})`
+      : `单体库 (${MONOMERS.length})`;
+  }
+  if(bRx){
+    bRx.classList.toggle('on', t === 'rx');
+    bRx.textContent = S.view === 'spec' ? 'CIE 1931 · 轨迹'
+      : S.view === 'lig' ? (S.lig ? '配体详情 · 能级' : '概览 · 异构体速查')
+      : (S.rx ? '反应台 · 产物结果 ✓' : '反应台 · 详情');
+  }
+}
 function applyRailState(){
+  const isMob = isMobileNarrow();
   const m = document.querySelector('main');
-  if(m) m.classList.toggle('rail-collapsed', !!S.railCollapsed);
+  if(m){
+    m.classList.toggle('rail-collapsed', !isMob && !!S.railCollapsed);
+    m.classList.toggle('m-f-open', isMob && !!S.mFiltersOpen);
+  }
   const b = document.getElementById('railBtn');
   if(!b) return;
   const n = activeFilterCount();
-  if(S.railCollapsed){
+  const collapsed = isMob ? !S.mFiltersOpen : !!S.railCollapsed;
+  if(collapsed){
     b.textContent = S.view === 'spec' ? '◧ 展开参数' : (n ? `◧ 展开筛选 (${n})` : '◧ 展开筛选');
     b.classList.toggle('hasf', n > 0);
   } else {
@@ -2038,7 +2155,7 @@ function renderList(){
   const pb = document.getElementById('pickbar');
   if(S.active !== null){
     pb.classList.add('on');
-    pb.innerHTML = `正在为 <b>槽 ${S.active+1}</b> 选单体 —— 点下方卡片，或在右栏「反应台」输 CAS 号
+    pb.innerHTML = `正在为 <b>槽 ${S.active+1}</b> 选单体 —— 点下方卡片，或在「反应台」输 CAS 号
       <button id="cancelPick">取消</button>`;
     document.getElementById('cancelPick').onclick = ()=>{ S.active = null; renderList(); renderRight(); };
   } else {
@@ -2106,12 +2223,25 @@ function renderList(){
 function onCardClick(id){
   const m = MONOMERS.find(x=>x.id===id);
   if(!m) return;
-  if(S.active !== null){
+  const hadActive = S.active !== null;
+  if(hadActive){
     S.slots[S.active] = id;
     S.active = null;
   }
   S.detail = id;
   autoRun();
+  if(isMobileNarrow()){
+    if(!hadActive || S.rx){
+      S.mtab = 'rx';
+      applyMobileTab();
+    } else {
+      const nextEmpty = S.slots.findIndex(x=>!x);
+      if(nextEmpty >= 0){
+        S.active = nextEmpty;
+        showToast(`已填入槽 0${S.slots.indexOf(id)+1}，继续点第 2 种单体即可反应`);
+      }
+    }
+  }
   renderList();
   renderRight();
 }
@@ -2405,7 +2535,7 @@ function autoRun(){
 /* ============================ 配置链接 ============================ */
 function encodeState(){
   const p = [];
-  if(S.view === 'spec') return '#v=spec';
+  if(S.view === 'spec') return '#v=spec' + (S.mtab === 'rx' ? '&t=rx' : '');
   if(S.view === 'lig'){
     if(S.lcls.size)  p.push('g=' + [...S.lcls].join(','));
     if(S.lrole.size) p.push('o=' + [...S.lrole].join(','));
@@ -2413,6 +2543,7 @@ function encodeState(){
     if(S.lq)         p.push('lq=' + encodeURIComponent(S.lq));
     if(S.litOnly)    p.push('llit=1');
     if(S.lig)        p.push('L=' + encodeURIComponent(S.lig));
+    if(S.mtab === 'rx') p.push('t=rx');
     return '#v=lig' + (p.length ? '&' + p.join('&') : '');
   }
   const slots = S.slots.map(x=>x||'').join(',');
@@ -2425,6 +2556,7 @@ function encodeState(){
   if(S.onlyLit)      p.push('lit=1');
   if(S.onlyChiral)   p.push('ch=1');
   if(S.detail)       p.push('d=' + encodeURIComponent(S.detail));
+  if(S.mtab === 'rx') p.push('t=rx');
   return p.length ? '#' + p.join('&') : '';
 }
 
@@ -2440,6 +2572,7 @@ function decodeState(){
   const knownLig = id => LIGANDS.some(l=>l.id === id);
   let hit = false;
 
+  if(o.t === 'rx' || o.t === 'lib') S.mtab = o.t;
   if(o.v === 'spec'){
     S.view = 'spec';
     return true;
@@ -2522,6 +2655,13 @@ function renderSlots(){
     s.onclick = e=>{
       if(e.target.dataset.x!=null) return;
       const i = +s.dataset.i;
+      if(isMobileNarrow() && !S.slots[i]){
+        S.active = i;
+        S.mtab = 'lib';
+        applyMobileTab();
+        renderList(); renderRight();
+        return;
+      }
       S.active = (S.active===i ? null : i);
       renderList(); renderRight();
     };
@@ -2664,6 +2804,8 @@ function renderResult(){
 
     ${prod.neg.length ? '' : recipeHtml(ms, prod)}
 
+    ${prod.neg.length ? '' : ftirHtml(ms, r)}
+
     <details class="rxdet">
       <summary>
         <span class="sum-l">反应条件与结构</span>
@@ -2702,6 +2844,10 @@ function renderResult(){
     if(el.classList.contains('pxrd-mini')){
       el.onkeydown = e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); run(); } };
     }
+  });
+  box.querySelectorAll('[data-ftir]').forEach(el=>{
+    const pairLbl = ms.map(m=>m.abbr).join(' + ');
+    el.onclick = () => window.LabTools && LabTools.openFtirModal(el.dataset.ftir, pairLbl);
   });
 }
 
@@ -2757,6 +2903,7 @@ function renderRight(){
   };
 
   renderMonoDetail();
+  applyMobileTab();
   box.scrollTop = keep;
   syncHash();
 }
@@ -3041,6 +3188,12 @@ function selfCheck(){
         issues.push(`PXRD_DB 缺骨架模拟峰表：${k} (${v.name})`);
     }
   }
+  if(typeof LINKAGE_FTIR !== 'undefined'){
+    for(const lk of Object.keys(LINKAGES)){
+      if(!LINKAGE_FTIR[lk] || !(LINKAGE_FTIR[lk].emerge||[]).length)
+        issues.push(`LINKAGE_FTIR 缺连接键规则：${lk}`);
+    }
+  }
 
   if(issues.length){
     console.warn(`[COF 自检] ${issues.length} 处待处理\n` + issues.join('\n'), issues);
@@ -3184,9 +3337,14 @@ function renderTop(v){
   const rbtn = document.getElementById('railBtn');
   if(rbtn){
     rbtn.onclick = ()=>{
-      S.railCollapsed = !S.railCollapsed;
-      try{ localStorage.setItem('cof-rail-collapsed', S.railCollapsed ? '1' : '0'); }catch(e){}
-      applyRailState();
+      if(isMobileNarrow()){
+        S.mFiltersOpen = !S.mFiltersOpen;
+        applyRailState();
+      } else {
+        S.railCollapsed = !S.railCollapsed;
+        try{ localStorage.setItem('cof-rail-collapsed', S.railCollapsed ? '1' : '0'); }catch(e){}
+        applyRailState();
+      }
     };
   }
   const mbtns = document.getElementById('viewModeBtns');
@@ -3357,7 +3515,11 @@ function renderLigList(){
     </div>`;
   }).join('');
   cards.querySelectorAll('.card,.mrow').forEach(c=>{
-    c.onclick = ()=>{ S.lig = c.dataset.lid; renderLigList(); renderLigRight(); };
+    c.onclick = ()=>{
+      S.lig = c.dataset.lid;
+      if(isMobileNarrow()) S.mtab = 'rx';
+      renderLigList(); renderLigRight();
+    };
   });
   syncHash();
 }
@@ -3633,6 +3795,8 @@ function renderLigRight(){
   });
 
   box.scrollTop = 0;
+  applyMobileTab();
+  syncHash();
 }
 
 /* ---------------- 板块切换 ---------------- */
@@ -3643,6 +3807,7 @@ function renderAll(){
     cards.classList.toggle('list-mode', S.view !== 'spec' && !!S.listMode);
   }
   applyRailState();
+  applyMobileTab();
   document.querySelectorAll('#vswitch button').forEach(b=> b.classList.toggle('on', b.dataset.v === S.view));
   if(S.view === 'spec' && window.LabTools){
     const pb = document.getElementById('pickbar');
@@ -3695,6 +3860,15 @@ renderAll();
 document.querySelectorAll('#vswitch button').forEach(b=>{
   b.onclick = ()=> switchView(b.dataset.v);
 });
+document.querySelectorAll('#mtabs button').forEach(b=>{
+  b.onclick = ()=>{
+    S.mtab = b.dataset.mt === 'rx' ? 'rx' : 'lib';
+    applyMobileTab();
+    syncHash();
+    window.scrollTo(0, 0);
+  };
+});
+window.addEventListener('resize', ()=> applyRailState());
 
 selfCheck();
 
