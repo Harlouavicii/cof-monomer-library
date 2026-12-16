@@ -3184,6 +3184,786 @@
     }
   }
 
+  /* ========================================================================
+   * 5. 性能需求反推选材台（Reverse Requirement-Driven Designer, #reqDlg）
+   * ======================================================================== */
+  const _perfGroups = () => (typeof PERF_GROUPS !== 'undefined' ? PERF_GROUPS : global.PERF_GROUPS) || [];
+  const _perfReqs = () => (typeof PERF_REQS !== 'undefined' ? PERF_REQS : global.PERF_REQS) || [];
+  const _perfPresets = () => (typeof PERF_PRESETS !== 'undefined' ? PERF_PRESETS : global.PERF_PRESETS) || [];
+  const _linkProps = () => (typeof LINKAGE_PROPS !== 'undefined' ? LINKAGE_PROPS : global.LINKAGE_PROPS) || {};
+  const _anchorsMap = () => (typeof ANCHORS !== 'undefined' ? ANCHORS : global.ANCHORS) || {};
+  const _conflictsList = () => (typeof CONFLICTS !== 'undefined' ? CONFLICTS : global.CONFLICTS) || [];
+  const _traitsMap = () => (typeof MONOMER_TRAITS !== 'undefined' ? MONOMER_TRAITS : global.MONOMER_TRAITS) || {};
+  const _litPairsMap = () => (typeof LIT_PAIRS !== 'undefined' ? LIT_PAIRS : global.LIT_PAIRS) || {};
+  const _monoToposMap = () => (typeof MONO_TOPOS !== 'undefined' ? MONO_TOPOS : global.MONO_TOPOS) || {};
+  const _feasibleMap = () => (typeof FEASIBLE_PARTNERS !== 'undefined' ? FEASIBLE_PARTNERS : global.FEASIBLE_PARTNERS) || {};
+
+  const _req = {
+    selected: new Set(),
+    lastRes: null
+  };
+
+  function _fallbackFeasiblePairs(monomers, links){
+    const out = {};
+    monomers.forEach(m => { out[m.id] = []; });
+    const order = (typeof RX_ORDER !== 'undefined' ? RX_ORDER : global.RX_ORDER) || Object.keys(links);
+    const deg = { C2:2, C2v:'2v', C3:3, C4:4, C4t:'4t', C6:6 };
+    const fn = m => Number(String(deg[m.role] || '2').replace(/\D/g, '')) || 2;
+    const isSelfOnly = (a, b, l) => {
+      if (l.req === 'aldOrtho') return (a.cof.includes('CHO') && a.orthoOH) || (b.cof.includes('CHO') && b.orthoOH);
+      if (l.req === 'amineOAP') return (a.cof.includes('NH2') && a.oap) || (b.cof.includes('NH2') && b.oap);
+      return true;
+    };
+    for (let i = 0; i < monomers.length; i++){
+      for (let j = i + 1; j < monomers.length; j++){
+        const a = monomers[i], b = monomers[j];
+        if ((fn(a) >= 3 && fn(b) >= 3) || (fn(a) === 2 && fn(b) === 2)) continue;
+        let hitLink = null;
+        for (const lk of order){
+          const L = links[lk];
+          if (!L || L.self) continue;
+          const [x, y] = L.need;
+          const ok1 = a.cof.includes(x) && b.cof.includes(y);
+          const ok2 = a.cof.includes(y) && b.cof.includes(x);
+          if ((ok1 || ok2) && isSelfOnly(a, b, L)){ hitLink = lk; break; }
+        }
+        if (!hitLink) continue;
+        const tNet = (a.role === 'C4t' || b.role === 'C4t') ? 'dia' : (fn(a) === 4 || fn(b) === 4 ? 'sql' : 'hcb');
+        out[a.id].push({ m: b, link: hitLink, topoNet: tNet, hasCif: false, litN: 0 });
+        out[b.id].push({ m: a, link: hitLink, topoNet: tNet, hasCif: false, litN: 0 });
+      }
+    }
+    return out;
+  }
+
+  function evaluateRequirements(reqIds){
+    const reqSet = new Set(Array.isArray(reqIds) ? reqIds : (reqIds instanceof Set ? [...reqIds] : []));
+    const has = id => reqSet.has(id);
+    const links = _ftirLinks();
+    const linkProps = _linkProps();
+    const anchorsMap = _anchorsMap();
+    const conflicts = _conflictsList();
+    const traits = _traitsMap();
+    const perfReqs = _perfReqs();
+    const monomers = _monomers();
+    const recipes = _recipes();
+    const litPairs = _litPairsMap();
+    const monoTopos = _monoToposMap();
+    const feasRaw = _feasibleMap();
+    const feasible = Object.keys(feasRaw).length ? feasRaw : _fallbackFeasiblePairs(monomers, links);
+    const rxOrder = (typeof RX_ORDER !== 'undefined' ? RX_ORDER : global.RX_ORDER) || Object.keys(links);
+
+    if (!reqSet.size){
+      return {
+        reqIds: [],
+        tradeoffs: [],
+        linkages: { recommended: [], tradeoff: [], excluded: [] },
+        anchors: [],
+        motifs: [],
+        monomers: [],
+        pairs: []
+      };
+    }
+
+    const traitSets = {};
+    for (const [k, arr] of Object.entries(traits)) traitSets[k] = new Set(arr || []);
+
+    // Build monomer-level pore index & literature presence index
+    const poreByMono = {};
+    for (const [key, rec] of Object.entries(recipes)){
+      const parts = key.split('|');
+      for (const pid of parts){
+        if (!poreByMono[pid]) poreByMono[pid] = { maxLcd: 0, maxSa: 0, count: 0 };
+        if (rec.lcd && rec.lcd > poreByMono[pid].maxLcd) poreByMono[pid].maxLcd = rec.lcd;
+        if (rec.sa && rec.sa > poreByMono[pid].maxSa) poreByMono[pid].maxSa = rec.sa;
+        poreByMono[pid].count++;
+      }
+    }
+    const litMonos = new Set();
+    for (const [key, arr] of Object.entries(litPairs)){
+      if (arr && arr.length) key.split('|').forEach(id => litMonos.add(id));
+    }
+
+    // 1. Detect chemical trade-offs & conflicts across selected requirements
+    const tradeoffs = [];
+    if (has('water')){
+      tradeoffs.push({
+        level: 'info',
+        title: '已自动排除高水解风险连接键',
+        body: '硼酸酯与硼氧六环在含水或潮湿空气中极易可逆断键水解，已从候选连接键与配对中剔除。'
+      });
+    }
+    if ((has('acid') || has('base')) && has('easyCryst')){
+      tradeoffs.push({
+        level: 'warn',
+        title: '耐强酸碱 ↔ 温和易出晶存在天然权衡',
+        body: '聚芳醚（PAE）、三嗪环与炔键虽极端耐酸碱，但不可逆缩合往往结晶难度大；建议优先折衷考虑 β-酮烯胺或耐水腙键（pH 4–9）。'
+      });
+    }
+    if ((has('acid') || has('base')) && (has('emissive') || has('highT1'))){
+      tradeoffs.push({
+        level: 'warn',
+        title: '耐强酸 ↔ 浅色高发光 / 高 T₁ 存在自吸收冲突',
+        body: '经典 Tp β-酮烯胺虽耐强酸碱，但自身深橙红颜色会严重吸收蓝绿光；建议改看「浅色邻羟基醛（HTPB/DTFP）」「耐水腙键」「内螯合亚胺吡啶」或「聚芳醚（PAE）」。'
+      });
+    }
+    if (has('base') && has('thermal')){
+      tradeoffs.push({
+        level: 'warn',
+        title: '强碱条件需注意聚酰亚胺开环风险',
+        body: '酰亚胺 COF 耐高温与强酸，但在强碱介质中环酰亚胺容易发生开环水解。'
+      });
+    }
+    if (has('chiral') && has('dim3d')){
+      tradeoffs.push({
+        level: 'warn',
+        title: '手性 + 3D 孔道复合筛选范围较窄',
+        body: '同时具备手性与 3D 构筑块的现货组合极少（以联萘 BINOL 二醛配四面体节点为主）；若候选偏少可先放宽其一。'
+      });
+    }
+
+    // 2. Score & classify all 12 linkages
+    const linkEvalMap = {};
+    const linkagesOut = { recommended: [], tradeoff: [], excluded: [] };
+    for (const lk of rxOrder){
+      const L = links[lk], p = linkProps[lk];
+      if (!L || !p) continue;
+      const exReasons = [];
+      if (has('water') && p.water === 0) exReasons.push('遇水水解失稳');
+      if (has('acid') && p.acid === 0) exReasons.push('强酸下易水解断链');
+      if (has('base') && p.base === 0) exReasons.push('强碱下易水解失稳');
+      if (exReasons.length){
+        const item = { id: lk, name: L.name, self: !!L.self, score: -10, pct: 0, prop: p, reasons: exReasons, status: 'excluded' };
+        linkEvalMap[lk] = item;
+        linkagesOut.excluded.push(item);
+        continue;
+      }
+
+      let num = 0, den = 0;
+      const cavs = [], hits = [];
+      const addAxis = (val, weight, lbl) => {
+        num += val * weight;
+        den += 3 * weight;
+        if (val === 3) hits.push(lbl + '优');
+        else if (val === 1) cavs.push(lbl + '偏弱');
+      };
+      if (has('water')) addAxis(p.water, 1.4, '耐水性');
+      if (has('acid')) addAxis(p.acid, 1.5, '耐强酸');
+      if (has('base')) addAxis(p.base, 1.5, '耐强碱');
+      if (has('thermal')) addAxis(p.thermal, 1.2, '耐高温/溶剂');
+      if (has('easyCryst')) addAxis(p.crystal, 1.3, '易结晶');
+      if (has('emissive') || has('highT1')) addAxis(p.light, 1.2, '浅色低自吸收');
+      if (!den){
+        num = p.water + p.crystal + p.light;
+        den = 9;
+        if (p.crystal === 3) hits.push('易出高结晶');
+        if (p.water >= 2) hits.push('耐水良好');
+      }
+      let extra = 0;
+      if (has('lnSense') && !L.self && (lk === 'hydrazone' || lk === 'imine' || lk === 'bke' || lk === 'pae')) extra += 0.12;
+      if (has('emissive') && lk === 'imine') extra += 0.04; // imine works well with TPE/TFPE AIE
+      if (L.self && (has('lnSense') || has('hetero') || has('postMod'))) extra -= 0.18;
+      const pct = Math.max(15, Math.min(99, Math.round(((num / den) + extra) * 100)));
+      const item = {
+        id: lk,
+        name: L.name,
+        self: !!L.self,
+        score: num / den + extra,
+        pct,
+        prop: p,
+        reasons: cavs.length ? cavs : (hits.length ? hits : [L.stab]),
+        status: (cavs.length || pct < 62) ? 'tradeoff' : 'recommended'
+      };
+      linkEvalMap[lk] = item;
+      linkagesOut[item.status].push(item);
+    }
+    linkagesOut.recommended.sort((a, b) => b.score - a.score);
+    linkagesOut.tradeoff.sort((a, b) => b.score - a.score);
+    const activeLinks = linkagesOut.recommended.concat(linkagesOut.tradeoff).map(x => x.id);
+    const topRecLinks = linkagesOut.recommended.length ? linkagesOut.recommended.map(x => x.id) : activeLinks.slice(0, 3);
+
+    // 3. Collect recommended functional groups (ANCHORS) + structural motifs + conflict compatibility
+    const anchorHits = {};
+    const motifs = [];
+    for (const r of perfReqs){
+      if (!has(r.id)) continue;
+      if (r.motif && !motifs.includes(r.motif)) motifs.push(r.motif);
+      if (r.anchors){
+        r.anchors.forEach((ak, idx) => {
+          if (!anchorsMap[ak]) return;
+          if (!anchorHits[ak]) anchorHits[ak] = { key: ak, info: anchorsMap[ak], reqs: [], prio: idx };
+          anchorHits[ak].reqs.push(r.label);
+        });
+      }
+    }
+    const checkLinksForAnchor = topRecLinks.slice(0, 4);
+    const anchorsOut = Object.values(anchorHits).map(item => {
+      const cs = conflicts.filter(c => c.a === item.key && c.l.some(lk => checkLinksForAnchor.includes(lk)));
+      let compat = 'green', tip = '';
+      for (const c of cs){
+        const matchedLinks = c.l.filter(lk => checkLinksForAnchor.includes(lk)).map(lk => links[lk]?.name || lk).join('/');
+        if (c.level === 'red'){
+          compat = 'red';
+          tip = `与 ${matchedLinks} 冲突：${c.fix}`;
+          break;
+        }
+        if (c.level === 'yellow' && compat !== 'red'){
+          compat = 'yellow';
+          tip = `${matchedLinks} 需注意：${c.fix}`;
+        }
+        if (c.level === 'green' && !tip){
+          tip = c.fix;
+        }
+      }
+      return { ...item, compat, tip };
+    }).sort((a, b) => {
+      const ord = { green: 0, yellow: 1, red: 2 };
+      return (ord[a.compat] - ord[b.compat]) || (b.reqs.length - a.reqs.length) || (a.prio - b.prio);
+    });
+
+    // Helper: evaluate single monomer coverage against requirements
+    const funcReqs = ['lnSense', 'emissive', 'highT1', 'adsorb', 'postMod', 'chiral', 'redox', 'dim3d', 'hetero'];
+    const activeFuncReqs = funcReqs.filter(id => has(id));
+
+    function scoreMonoReqs(m){
+      const hits = {};
+      const cautions = [];
+      let pts = 0;
+      const pore = poreByMono[m.id] || { maxLcd: 0, maxSa: 0, count: 0 };
+      const freeSet = new Set(m.free || []);
+      const cofSet = new Set(m.cof || []);
+
+      if (has('lnSense')){
+        if (traitSets.lnPocket?.has(m.id)){
+          hits.lnSense = '多齿配位/螯合口袋'; pts += 3.5;
+        } else if (freeSet.has('PYR') || freeSet.has('COOH') || (freeSet.has('OH') && (m.orthoOH || m.oap))){
+          hits.lnSense = '含 N/O 配位锚点'; pts += 2.1;
+        }
+      }
+      if (has('emissive')){
+        if (traitSets.aie?.has(m.id)){
+          hits.emissive = 'AIE/防聚集高亮度'; pts += 3.6;
+        } else if (m.role === 'C4t' || ['TFPPy','PyTA','TFPy','TAPPy','PhPhen','Acr','DCz','DAA','DBTB','HTPB'].includes(m.id)){
+          hits.emissive = '荧光芳核'; pts += 2.0;
+        }
+      }
+      if (has('highT1')){
+        if (traitSets.highT1?.has(m.id)){
+          hits.highT1 = '浅色/高 T₁'; pts += 3.1;
+        }
+        if (traitSets.deepColor?.has(m.id)){
+          cautions.push('深色易自吸收');
+          pts -= 3.2;
+        }
+      } else if (has('emissive') && traitSets.deepColor?.has(m.id)){
+        cautions.push('深色共轭易自吸收');
+        pts -= 1.6;
+      }
+      if (has('adsorb')){
+        if (traitSets.heavyMetal?.has(m.id)){
+          hits.adsorb = '强离子/重金属吸附位'; pts += 3.3;
+        } else if (['SH','CN','COOH','SO3H','CROWN','PYR'].some(a => freeSet.has(a))){
+          hits.adsorb = '功能吸附基团'; pts += 2.2;
+        }
+      }
+      if (has('postMod')){
+        if (traitSets.postMod?.has(m.id) || ['OH','COOH','BR','CN','SH','NH2','AZO'].some(a => freeSet.has(a))){
+          hits.postMod = '可后修饰侧基'; pts += 2.8;
+        }
+      }
+      if (has('chiral') && m.chiral){
+        hits.chiral = '手性中心/轴手性'; pts += 4.5;
+      }
+      if (has('redox')){
+        if (traitSets.redoxPhoto?.has(m.id) || ['QUINONE','AZO','TRI_N'].some(a => freeSet.has(a))){
+          hits.redox = '光催化/氧化还原单元'; pts += 3.0;
+        }
+      }
+      if (has('dim3d')){
+        if (m.role === 'C4t'){ hits.dim3d = '3D 四面体节点'; pts += 4.2; }
+        else if (monoTopos[m.id]?.has('dia') || monoTopos[m.id]?.has('ctn')){ hits.dim3d = '适配 3D 网'; pts += 1.6; }
+      }
+      if (has('hetero')){
+        if (m.role === 'C2v'){ hits.hetero = 'C2v 异孔角型'; pts += 3.6; }
+        else if (monoTopos[m.id]?.has('hetero')){ hits.hetero = '适配异孔'; pts += 1.4; }
+      }
+      if (has('largePore') && pore.maxLcd >= 15){
+        hits.largePore = `大孔道 (最大 ${pore.maxLcd.toFixed(1)} Å)`; pts += 2.2;
+      }
+      if (has('highSA') && pore.maxSa >= 2000){
+        hits.highSA = `高比表面 (最大 ${pore.maxSa} m²/g)`; pts += 2.0;
+      }
+      if (has('easyCryst') && traitSets.easyCrystal?.has(m.id)){
+        hits.easyCryst = '易出晶经典块'; pts += 1.5;
+      }
+      if (has('hasLit')){
+        const hasDoi = litMonos.has(m.id) || (m.papers && m.papers.some(p => p.doi));
+        if (hasDoi){ hits.hasLit = '有实证文献'; pts += 1.4; }
+        if (pore.count){ pts += 0.6; }
+      }
+      if (has('acid') || has('base')){
+        if (m.orthoOH && m.id !== 'Tp'){ hits.stab = '邻羟基耐酸碱β-酮烯胺'; pts += 1.8; }
+        else if (m.oap){ hits.stab = '闭环苯并恶唑潜质'; pts += 1.8; }
+        else if (cofSet.has('ORF2')){ hits.stab = '二噁英聚芳醚极端耐蚀'; pts += 2.6; }
+      }
+      if (has('water') && !has('acid') && cofSet.has('NHNH2')){
+        hits.stabWater = '耐水腙键酰肼'; pts += 1.6;
+      }
+      return { hits, cautions, pts, pore };
+    }
+
+    // 4. Score monomers (Top 12)
+    const allowedSet = new Set(activeLinks);
+    const monoCands = [];
+    const monoEvalCache = {};
+    for (const m of monomers){
+      const ev = scoreMonoReqs(m);
+      monoEvalCache[m.id] = ev;
+      if (has('hasCas') && !m.cas) continue;
+      const ps = feasible[m.id] || [];
+      const selfOk = m.selfLink && allowedSet.has(m.selfLink);
+      const validPs = ps.filter(p => allowedSet.has(p.link));
+      if (!validPs.length && !selfOk) continue;
+
+      let bestLinkScore = selfOk ? (linkEvalMap[m.selfLink]?.score || 0) : -1;
+      for (const p of validPs){
+        const ls = linkEvalMap[p.link]?.score || 0;
+        if (ls > bestLinkScore) bestLinkScore = ls;
+      }
+      const total = ev.pts + bestLinkScore * 2.2;
+      const reasons = Object.values(ev.hits).slice(0, 4);
+      if (!reasons.length && bestLinkScore > 0){
+        const topLk = selfOk ? m.selfLink : validPs[0]?.link;
+        if (topLk && links[topLk]) reasons.push(`兼容 ${links[topLk].name}`);
+      }
+      monoCands.push({
+        m,
+        score: total,
+        reasons,
+        cautions: ev.cautions,
+        hasCif: ev.pore.count > 0,
+        hasLit: litMonos.has(m.id)
+      });
+    }
+    monoCands.sort((a, b) => b.score - a.score || (b.hasLit - a.hasLit) || (b.hasCif - a.hasCif) || a.m.abbr.localeCompare(b.m.abbr));
+    const maxMonoScore = Math.max(1, monoCands[0]?.score || 1);
+    const monomersOut = monoCands.slice(0, 12).map(c => ({
+      ...c,
+      pct: Math.max(40, Math.min(99, Math.round((c.score / maxMonoScore) * 96)))
+    }));
+
+    // 5. Score feasible pairs (Top 8 with hub diversity cap <= 3 per monomer)
+    const seenPairs = new Set();
+    const pairCands = [];
+    for (const a of monomers){
+      if (has('hasCas') && !a.cas) continue;
+      const evA = monoEvalCache[a.id];
+      const ps = feasible[a.id] || [];
+      for (const p of ps){
+        const b = p.m;
+        if (has('hasCas') && !b.cas) continue;
+        const pairKey = [a.id, b.id].sort().join('|');
+        if (seenPairs.has(pairKey)) continue;
+        seenPairs.add(pairKey);
+
+        // Pick best non-excluded linkage between a & b
+        const lObj = linkEvalMap[p.link];
+        if (!lObj || lObj.status === 'excluded') continue;
+        const evB = monoEvalCache[b.id];
+        const rec = recipes[pairKey] || null;
+        const litArr = litPairs[pairKey] || [];
+
+        let score = lObj.score * 3.0;
+        const reasons = [];
+        const warnings = [];
+        const coveredSet = new Set();
+
+        for (const rk of activeFuncReqs){
+          const hA = evA.hits[rk], hB = evB.hits[rk];
+          if (hA || hB){
+            coveredSet.add(rk);
+            score += (hA && hB) ? 3.2 : 2.6;
+            if (hA && !reasons.includes(hA)) reasons.push(hA);
+            if (hB && !reasons.includes(hB)) reasons.push(hB);
+          }
+        }
+        // Extra synergy bonus when the pair covers >= 2 distinct requested functional criteria together
+        if (activeFuncReqs.length >= 2 && coveredSet.size >= 2){
+          score += coveredSet.size * 1.4;
+        }
+        if (has('highT1') && (traitSets.deepColor?.has(a.id) || traitSets.deepColor?.has(b.id))){
+          score -= 4.2;
+          warnings.push('含深色节点（自吸收偏重，易压暗蓝绿发光或拉低 T₁）');
+        } else if (has('emissive') && (traitSets.deepColor?.has(a.id) || traitSets.deepColor?.has(b.id))){
+          score -= 1.8;
+          warnings.push('含深色发色团，注意自吸收');
+        }
+
+        // Pore & topology scoring directly from 175 relaxed CIF recipes
+        if (has('largePore')){
+          if (rec && rec.lcd >= 15){
+            score += 3.5;
+            reasons.push(`大孔径 ${rec.lcd.toFixed(1)} Å`);
+          } else if (rec && rec.lcd > 0 && rec.lcd < 11){
+            score -= 1.2;
+          }
+        }
+        if (has('highSA')){
+          if (rec && rec.sa >= 2000){
+            score += 3.3;
+            reasons.push(`比表面 ${rec.sa} m²/g`);
+          }
+        }
+        if (has('dim3d') && (p.topoNet === 'dia' || p.topoNet === 'ctn')){
+          score += 2.2;
+        }
+        if (has('hetero') && (a.role === 'C2v' || b.role === 'C2v')){
+          score += 1.6;
+        }
+        if (has('easyCryst')){
+          const ec = (evA.hits.easyCryst ? 1 : 0) + (evB.hits.easyCryst ? 1 : 0);
+          score += ec * 0.9;
+        }
+        if (has('hasLit')){
+          if (litArr.length) score += 2.8;
+          if (rec) score += 1.5;
+        } else {
+          if (litArr.length) score += 0.7;
+          if (rec) score += 0.4;
+        }
+
+        // Anchor x linkage conflict penalty on either monomer
+        const bothFree = [...new Set([...(a.free || []), ...(b.free || [])])];
+        for (const ak of bothFree){
+          const cHit = conflicts.find(c => c.a === ak && c.l.includes(p.link));
+          if (!cHit) continue;
+          if (cHit.level === 'red'){
+            score -= 6.0;
+            warnings.push(`基团冲突(${anchorsMap[ak]?.short || ak}): ${cHit.msg.slice(0, 34)}…`);
+          } else if (cHit.level === 'yellow'){
+            score -= 0.7;
+            if (!warnings.length) warnings.push(`需注意(${anchorsMap[ak]?.short || ak}): ${cHit.fix.slice(0, 32)}`);
+          }
+        }
+
+        // Inner-chelating stability bonus for imine-pyridine pincers when water is checked
+        if (has('water') && p.link === 'imine' && ((traitSets.lnPocket?.has(a.id) && a.free.includes('PYR')) || (traitSets.lnPocket?.has(b.id) && b.free.includes('PYR')))){
+          score += 1.1;
+          reasons.push('内螯合稳定亚胺');
+        }
+
+        if (!reasons.length) reasons.push(lObj.name);
+        pairCands.push({
+          a, b,
+          link: p.link,
+          linkName: lObj.name,
+          topoNet: p.topoNet,
+          score,
+          reasons: reasons.slice(0, 4),
+          warnings: warnings.slice(0, 2),
+          recipe: rec,
+          litN: litArr.length,
+          hasCif: !!rec
+        });
+      }
+    }
+
+    pairCands.sort((x, y) =>
+      (y.score - x.score) ||
+      (y.litN - x.litN) ||
+      ((y.hasCif ? 1 : 0) - (x.hasCif ? 1 : 0)) ||
+      ((y.recipe?.sa || 0) - (x.recipe?.sa || 0)) ||
+      x.a.abbr.localeCompare(y.a.abbr)
+    );
+
+    const pairsOut = [];
+    const hubUse = {};
+    for (const cand of pairCands){
+      if ((hubUse[cand.a.id] || 0) >= 3 || (hubUse[cand.b.id] || 0) >= 3) continue;
+      pairsOut.push(cand);
+      hubUse[cand.a.id] = (hubUse[cand.a.id] || 0) + 1;
+      hubUse[cand.b.id] = (hubUse[cand.b.id] || 0) + 1;
+      if (pairsOut.length >= 8) break;
+    }
+    const maxPairScore = Math.max(1, pairsOut[0]?.score || 1);
+    pairsOut.forEach(p => {
+      p.pct = Math.max(45, Math.min(99, Math.round((p.score / maxPairScore) * 97)));
+    });
+
+    return {
+      reqIds: [...reqSet],
+      tradeoffs,
+      linkages: linkagesOut,
+      anchors: anchorsOut,
+      motifs,
+      monomers: monomersOut,
+      pairs: pairsOut
+    };
+  }
+
+  function ensureReqDialogShell(){
+    const dlg = document.getElementById('reqDlg');
+    if (!dlg || dlg.dataset.init) return dlg;
+    dlg.dataset.init = '1';
+    dlg.innerHTML = `
+      <div class="xdlg-hd">
+        <div class="xdlg-title">
+          <h3 id="reqTitle">性能需求反推选材台</h3>
+          <span class="xdlg-sub" id="reqSub">勾选稳定性、功能或孔道要求 → 自动反推连接键、官能团与可落地单体组合</span>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <button type="button" class="xbtn" id="reqClrTop">清空需求</button>
+          <button type="button" class="cdlg-x" id="reqClose" aria-label="关闭">×</button>
+        </div>
+      </div>
+      <div class="xdlg-bar req-presets" id="reqPresets"></div>
+      <div class="req-grid">
+        <div class="req-left" id="reqLeft"></div>
+        <div class="req-right" id="reqOut"></div>
+      </div>
+      <div class="xdlg-ft">
+        <span class="hint" id="reqFootNote" style="margin:0">纯前端按化学规则、锚定冲突与 175 套模拟骨架参数实时计算</span>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-left:auto">
+          <button type="button" class="xbtn" id="reqClrBtn">清空已选</button>
+          <button type="button" class="xbtn acc" id="reqApplyFilterBtn" disabled>套用到左栏筛选</button>
+        </div>
+      </div>`;
+
+    dlg.querySelector('#reqClose').onclick = () => dlg.close();
+    dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+    const clearAll = () => {
+      _req.selected.clear();
+      renderReqModalBody();
+    };
+    dlg.querySelector('#reqClrTop').onclick = clearAll;
+    dlg.querySelector('#reqClrBtn').onclick = clearAll;
+    dlg.querySelector('#reqApplyFilterBtn').onclick = () => {
+      if (typeof S === 'undefined' || !_req.lastRes || !_req.selected.size) return;
+      const res = _req.lastRes;
+      S.view = 'mono';
+      S.links.clear();
+      const recLinks = res.linkages.recommended.filter(x => !x.self).slice(0, 3);
+      (recLinks.length ? recLinks : res.linkages.tradeoff.filter(x => !x.self).slice(0, 2)).forEach(x => S.links.add(x.id));
+      S.anchors.clear();
+      res.anchors.filter(a => a.compat !== 'red').slice(0, 4).forEach(a => S.anchors.add(a.key));
+      S.topos.clear();
+      if (_req.selected.has('dim3d')){ S.topos.add('dia'); S.topos.add('ctn'); }
+      if (_req.selected.has('hetero')) S.topos.add('hetero');
+      S.onlyChiral = _req.selected.has('chiral');
+      if (typeof renderTop === 'function') renderTop('mono');
+      if (typeof renderFilters === 'function') renderFilters();
+      if (typeof renderList === 'function') renderList();
+      if (typeof autoRun === 'function') autoRun();
+      if (typeof renderRight === 'function') renderRight();
+      if (typeof isMobileNarrow === 'function' && isMobileNarrow()){
+        S.mtab = 'lib';
+        if (typeof applyMobileTab === 'function') applyMobileTab();
+      }
+      if (typeof syncHash === 'function') syncHash();
+      dlg.close();
+      _toast('已把推荐连接键与锚定基团套用到筛选栏');
+    };
+    return dlg;
+  }
+
+  function renderReqModalBody(){
+    const dlg = document.getElementById('reqDlg');
+    if (!dlg) return;
+
+    const presets = _perfPresets();
+    const groups = _perfGroups();
+    const reqs = _perfReqs();
+    const monomers = _monomers();
+    const selArr = [..._req.selected];
+    const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
+
+    // Presets strip
+    const preHost = dlg.querySelector('#reqPresets');
+    preHost.innerHTML = `<span class="xglbl">高频场景预设</span>` + presets.map(p => {
+      const on = sameSet(p.reqs, selArr);
+      return `<button type="button" class="xbtn${on ? ' on' : ''}" data-preset="${_esc(p.id)}">${_esc(p.label)}</button>`;
+    }).join('');
+    preHost.querySelectorAll('[data-preset]').forEach(btn => {
+      btn.onclick = () => {
+        const p = presets.find(x => x.id === btn.dataset.preset);
+        if (!p) return;
+        _req.selected = new Set(p.reqs);
+        renderReqModalBody();
+      };
+    });
+
+    // Left 4 groups of checkable requirement chips
+    const left = dlg.querySelector('#reqLeft');
+    left.innerHTML = groups.map(g => {
+      const list = reqs.filter(r => r.grp === g.id);
+      return `<div class="req-grp">
+        <div class="req-grp-t">${_esc(g.title)}</div>
+        <div class="req-chips">${list.map(r => {
+          const on = _req.selected.has(r.id);
+          return `<button type="button" class="req-chip${on ? ' on' : ''}" data-req="${_esc(r.id)}" title="${_esc(r.sub)}">
+            <span>${on ? '✓ ' : '+ '}${_esc(r.label)}</span>
+          </button>`;
+        }).join('')}</div>
+      </div>`;
+    }).join('');
+    left.querySelectorAll('[data-req]').forEach(b => {
+      b.onclick = () => {
+        const id = b.dataset.req;
+        if (_req.selected.has(id)) _req.selected.delete(id);
+        else _req.selected.add(id);
+        renderReqModalBody();
+      };
+    });
+
+    // Compute evaluation and render right panel
+    const res = evaluateRequirements(_req.selected);
+    _req.lastRes = res;
+    const out = dlg.querySelector('#reqOut');
+    const applyBtn = dlg.querySelector('#reqApplyFilterBtn');
+    const footNote = dlg.querySelector('#reqFootNote');
+    applyBtn.disabled = !res.reqIds.length;
+
+    if (!res.reqIds.length){
+      footNote.textContent = '请先从左侧勾选性能需求或点上方场景预设';
+      out.innerHTML = `<div class="dplaceholder" style="margin-top:8px">
+        <div style="font-size:13px;font-weight:600;color:var(--tx);margin-bottom:6px">还没勾选目标性能需求</div>
+        <div>你可以点上方任意一个<b>高频场景预设</b>（例如「水相/体液稀土发光传感」），或在左侧勾选耐酸/耐碱/发光/大孔等要求；右侧会实时反推：</div>
+        <div style="margin-top:8px;color:var(--acc-tx)">① 推荐连接键 &amp; 被排除连接键 → ② 推荐孔壁官能团与冲突预警 → ③ 可落地单体与一键装槽组合</div>
+      </div>`;
+      return;
+    }
+
+    footNote.textContent = `已选 ${res.reqIds.length} 项需求 · 命中 ${res.pairs.length} 组代表性组合、${res.monomers.length} 个优选单体`;
+
+    const warnHtml = res.tradeoffs.map(t => `<div class="msg ${t.level === 'warn' ? 'y' : 'g'}" style="margin-bottom:8px">
+      <b>${t.level === 'warn' ? '权衡提示：' : ''}${_esc(t.title)}</b>
+      <span class="fx">${_esc(t.body)}</span>
+    </div>`).join('');
+
+    const recPills = res.linkages.recommended.map(x => `<span class="req-lk ok" title="${_esc(x.prop.note)}"><b>${_esc(x.name)}</b><em>${x.pct}% · ${_esc(x.reasons[0] || '')}</em></span>`).join('');
+    const tdPills = res.linkages.tradeoff.map(x => `<span class="req-lk warn" title="${_esc(x.prop.note)}"><b>${_esc(x.name)}</b><em>折衷 · ${_esc(x.reasons[0] || '')}</em></span>`).join('');
+    const exPills = res.linkages.excluded.map(x => `<span class="req-lk no" title="${_esc(x.prop.note)}"><b>✕ ${_esc(x.name)}</b><em>${_esc(x.reasons.join('、'))}</em></span>`).join('');
+
+    const anchorHtml = res.anchors.length ? `<div class="req-tags">${res.anchors.map(a =>
+      `<span class="req-anc ${a.compat}" title="${_esc(a.tip || a.reqs.join('、'))}"><b>${_esc(a.info.label)}</b>${a.compat==='red'?' ✕冲突':a.compat==='yellow'?' ⚠注意':' ✓'}</span>`
+    ).join('')}</div>` : '<div class="hint" style="margin-top:2px">当前需求未指定特定悬挂锚定基团，优先按连接键与骨架发色/孔隙筛选。</div>';
+
+    const motifHtml = res.motifs.length ? `<div class="req-motifs">${res.motifs.map(m => `<span class="tg a">${_esc(m)}</span>`).join('')}</div>` : '';
+
+    const pairsHtml = res.pairs.length ? `<div class="req-pair-list">${res.pairs.map(p => {
+      const k = [p.a.id, p.b.id].sort().join('|');
+      const poreTxt = p.recipe ? `LCD ${p.recipe.lcd.toFixed(1)} Å · SA ${p.recipe.sa}` : '';
+      return `<div class="req-pair-card">
+        <div class="req-pair-hd">
+          <div>
+            <b>${_esc(p.a.abbr)} + ${_esc(p.b.abbr)}</b>
+            <span class="req-lk-mini">${_esc(p.linkName)}</span>
+            ${p.topoNet ? `<span class="req-lk-mini">${_esc(p.topoNet)}</span>` : ''}
+          </div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span class="req-score">${p.pct}% 匹配</span>
+            <button type="button" class="xbtn acc" data-load-pair="${_esc(p.a.id)}|${_esc(p.b.id)}|${_esc(p.link)}">装入反应台</button>
+          </div>
+        </div>
+        <div class="req-pair-sub">${_esc(p.a.cn)} × ${_esc(p.b.cn)}${poreTxt ? ` · <span style="color:var(--acc-tx)">${poreTxt}</span>` : ''}${p.litN ? ` · <span style="color:var(--p-tx)">${p.litN} 篇文献</span>` : ''}</div>
+        <div class="req-pair-reasons">${p.reasons.map(r => `<span class="tg">${_esc(r)}</span>`).join('')}${p.warnings.map(w => `<span class="tg warn">${_esc(w)}</span>`).join('')}</div>
+      </div>`;
+    }).join('')}</div>` : '<div class="msg y">当前需求过于严苛，暂无全部满足的双单体组合；可放宽右侧警告提到的冲突项再试。</div>';
+
+    const monoHtml = res.monomers.length ? `<div class="req-mono-grid">${res.monomers.map(c => `<div class="req-mono-card" data-pick-mono="${_esc(c.m.id)}">
+      <div class="req-mono-top">
+        <b>${_esc(c.m.abbr)}</b>
+        <span class="req-mono-role">${_esc(c.m.role)}</span>
+        <span class="req-mono-pct">${c.pct}%</span>
+      </div>
+      <div class="req-mono-cn" title="${_esc(c.m.cn)}">${_esc(c.m.cn)}${c.m.cas ? ` · ${c.m.cas}` : ' · 无 CAS'}</div>
+      <div class="req-pair-reasons">${c.reasons.map(r => `<span class="tg">${_esc(r)}</span>`).join('')}${c.cautions.map(w => `<span class="tg warn">${_esc(w)}</span>`).join('')}</div>
+    </div>`).join('')}</div>` : '<div class="hint">当前条件下暂无可用候选单体。</div>';
+
+    out.innerHTML = `
+      ${warnHtml}
+      <div class="req-sec">
+        <div class="req-sec-h">① 推荐连接键（以及为何排除其他键型）</div>
+        <div class="req-lk-list">${recPills}${tdPills}${exPills}</div>
+      </div>
+      <div class="req-sec">
+        <div class="req-sec-h">② 推荐孔壁官能团与结构基元</div>
+        ${anchorHtml}
+        ${motifHtml}
+      </div>
+      <div class="req-sec">
+        <div class="req-sec-h">③ 自动配对 · 高分可行组合（点选直接算投料与 3D/PXRD/FTIR）</div>
+        ${pairsHtml}
+      </div>
+      <div class="req-sec">
+        <div class="req-sec-h">④ 单体优选榜（Top ${res.monomers.length}，点击填入反应槽 1）</div>
+        ${monoHtml}
+      </div>`;
+
+    out.querySelectorAll('[data-load-pair]').forEach(btn => {
+      btn.onclick = () => {
+        const [idA, idB, linkId] = btn.dataset.loadPair.split('|');
+        const mA = monomers.find(x => x.id === idA), mB = monomers.find(x => x.id === idB);
+        if (!mA || !mB || typeof S === 'undefined') return;
+        S.view = 'mono';
+        S.slots = [idA, idB];
+        S.active = null;
+        S.detail = null;
+        S.links.clear();
+        if (typeof solveReaction === 'function' && typeof RX_ORDER !== 'undefined'){
+          const defRx = solveReaction([mA, mB], RX_ORDER);
+          if (!defRx.ok || defRx.link !== linkId) S.links.add(linkId);
+        }
+        if (typeof autoRun === 'function') autoRun();
+        if (typeof renderTop === 'function') renderTop('mono');
+        if (typeof renderFilters === 'function') renderFilters();
+        if (typeof renderList === 'function') renderList();
+        if (typeof renderRight === 'function') renderRight();
+        if (typeof isMobileNarrow === 'function' && isMobileNarrow()){
+          S.mtab = 'rx';
+          if (typeof applyMobileTab === 'function') applyMobileTab();
+        }
+        if (typeof syncHash === 'function') syncHash();
+        dlg.close();
+        _toast(`已装入推荐组合：${mA.abbr} + ${mB.abbr}`);
+      };
+    });
+
+    out.querySelectorAll('[data-pick-mono]').forEach(card => {
+      card.onclick = () => {
+        const id = card.dataset.pickMono;
+        const m = monomers.find(x => x.id === id);
+        if (!m || typeof S === 'undefined') return;
+        S.view = 'mono';
+        S.slots[0] = id;
+        if (S.slots[1] === id) S.slots[1] = null;
+        S.active = S.slots[1] ? null : 1;
+        S.detail = id;
+        if (typeof autoRun === 'function') autoRun();
+        if (typeof renderTop === 'function') renderTop('mono');
+        if (typeof renderList === 'function') renderList();
+        if (typeof renderRight === 'function') renderRight();
+        if (typeof isMobileNarrow === 'function' && isMobileNarrow()){
+          S.mtab = 'rx';
+          if (typeof applyMobileTab === 'function') applyMobileTab();
+        }
+        if (typeof syncHash === 'function') syncHash();
+        dlg.close();
+        _toast(`已将 ${m.abbr} 填入槽 1，可在右栏挑选搭档`);
+      };
+    });
+  }
+
+  function openReqModal(){
+    const dlg = ensureReqDialogShell();
+    if (!dlg) return;
+    renderReqModalBody();
+    if (!dlg.open){
+      if (typeof dlg.showModal === 'function') dlg.showModal();
+      else dlg.setAttribute('open', 'open');
+    }
+  }
+
   global.LabTools = {
     parseTwoColData,
     parseMultiColMatrix,
@@ -3194,6 +3974,8 @@
     pxrdMiniSvg,
     openPxrdModal,
     openFtirModal,
+    evaluateRequirements,
+    openReqModal,
     CIE_CMF_5NM,
     LN_EM_DB,
     SPEC_DEMOS,

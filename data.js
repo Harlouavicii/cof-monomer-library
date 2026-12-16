@@ -223,6 +223,71 @@ const LINKAGE_FTIR = {
   }
 };
 
+/* 连接键多维性能评分表（0=极差/禁用，1=弱/有局限，2=良好，3=优异） */
+const LINKAGE_PROPS = {
+  imine:       { water:1, acid:0, base:2, thermal:2, crystal:3, light:2, note:'最易出高结晶、条件温和；强酸/长期偏酸水易水解（内螯合或邻羟基氢键可显著改善）' },
+  bke:         { water:3, acid:3, base:3, thermal:3, crystal:2, light:1, note:'不可逆酮-烯胺互变锁死，耐浓酸浓碱沸水；但经典 Tp 骨架偏深橙红、蓝绿自吸收重' },
+  benzoxazole: { water:3, acid:3, base:3, thermal:3, crystal:1, light:2, note:'芳杂环闭环极耐强酸碱与高温，蓝绿发光好；需高温氧化脱水、结晶较挑条件' },
+  hydrazone:   { water:2, acid:2, base:2, thermal:2, crystal:3, light:3, note:'耐水与弱酸碱（pH 4–9 水样/体液稳）优于普通亚胺，结晶稳且浅色少自吸收' },
+  knoevenagel: { water:3, acid:3, base:3, thermal:3, crystal:1, light:2, note:'全共轭 sp²-C=C 极耐酸碱与氧化；不可逆缩合较挑条件、结晶度常弱于亚胺' },
+  cyanovinyl:  { water:3, acid:3, base:3, thermal:3, crystal:2, light:2, note:'氰基乙烯基 sp²-C 极耐酸碱且常具优异固态荧光；结晶条件较亚胺偏苛刻' },
+  boronate:    { water:0, acid:0, base:0, thermal:2, crystal:3, light:3, note:'动态可逆极易出高结晶且浅色；极怕水与酸碱（潮湿空气即可水解），仅限无水体系' },
+  pae:         { water:3, acid:3, base:3, thermal:3, crystal:1, light:3, note:'二噁英聚芳醚是化学稳定性天花板（耐浓酸/浓碱/沸水）且浅色不吃光；高温缩合、单体少且结晶偏难' },
+  boroxine:    { water:0, acid:0, base:0, thermal:2, crystal:3, light:3, note:'一元自缩合易得高结晶浅色框架；遇水即水解，仅适合干燥气体吸附' },
+  triazine:    { water:3, acid:3, base:3, thermal:3, crystal:1, light:1, note:'三嗪环耐极端酸碱与 400 °C 以上高温；离子热苛刻、常为深色低结晶粉末' },
+  sonogashira: { water:3, acid:3, base:3, thermal:3, crystal:1, light:2, note:'全碳炔键极稳；Pd/Cu 不可逆偶联多得无定形 CMP，难获高结晶 PXRD' },
+  imide:       { water:2, acid:3, base:1, thermal:3, crystal:2, light:2, note:'聚酰亚胺耐高温、耐强酸与有机溶剂；但强碱中酰亚胺环易开环水解，需 150–200 °C' }
+};
+
+/* 单体功能属性索引（供性能需求反推引擎与 selfCheck 核验） */
+const MONOMER_TRAITS = {
+  aie:        ['TPE','TFPE','PhPhen','HFPB','SBFNH2','SBFCHO','TAA','TFAda'],
+  highT1:     ['CHDA','CHDH','TFAda','TAA','BTH','PDH26','DFP','HTPB','DTFP','TFPy','TAPPy','TFPE','TPE','LTDH'],
+  deepColor:  ['Tp','TAPP','TFPP','DAAQ','BTD','BTDCHO','TTF','FloDA','BTT','ThTFB'],
+  lnPocket:   ['PDH26','DFP','Bpy66DA','PhenDA','TpyCHO','Bpy','BPyDA','BpyDA','BpyDH','DAPhen38','DAPy26','BTPA','Pa2COOH','DABA','BD2COOH','DFBA','DHTP','CatDA','DHNDA'],
+  heavyMetal: ['DABDT','DTTH','CNBD','Pa2COOH','BD2COOH','DABA','DFBA','Crown','PaSO3H','PhenDA','Bpy','Bpy66DA','DATz','PDH26','TPBH','Pa2OH','BD2OH','TAPO'],
+  redoxPhoto: ['DAAQ','FloDA','TTF','TAPP','TFPP','BTD','BTDCHO','BTT','TT','BTDCA','AZO','DBTB','TFPT','TAPT','TFPy','TAPPy','DCz','TAPA','TFPA'],
+  postMod:    ['Pa2OH','BD2OH','Pa2COOH','DABA','BD2COOH','DFBA','Pa2Br','CNBD','DABDT','TAB','DAB','AZO','PaSO3H','Crown'],
+  easyCrystal:['Tp','TFB','PDA','DMTA','DHTA','BPDA','TFPB','TFPT','TFPPy','TFPy','TAPB','TAPT','Pa1','BD','Bpy','PyDA','DETH','DBTH','BTH','PDH26','TDH','IDH','BpyDA','DFP','TFPE','TPE','TAPPy']
+};
+
+/* 性能需求反推分组与维度定义 */
+const PERF_GROUPS = [
+  { id:'stab', title:'① 环境与稳定性（定连接键）' },
+  { id:'func', title:'② 功能与光物理（定基团与发色团）' },
+  { id:'pore', title:'③ 孔道与拓扑（联动 175 套模拟结构）' },
+  { id:'prac', title:'④ 实验可落地性约束' }
+];
+
+const PERF_REQS = [
+  { id:'water',     grp:'stab', label:'抗水解 / 水相 pH 4–9',   sub:'耐受水样、体液/尿液或潮湿环境（排除硼酸酯/硼氧六环）' },
+  { id:'acid',      grp:'stab', label:'耐强酸环境',              sub:'1–6 M HCl/HNO₃ 或酸浸提环境稳固（排除常规亚胺）' },
+  { id:'base',      grp:'stab', label:'耐强碱环境',              sub:'强碱性介质中不拆环、不水解（聚酰亚胺会提示开环风险）' },
+  { id:'thermal',   grp:'stab', label:'耐高温 / 苛刻有机溶剂',   sub:'高热稳定与抗强极性溶剂溶胀' },
+  { id:'lnSense',   grp:'func', label:'抓稀土 Ln³⁺ / 金属螯合',  sub:'需要吡啶/酰肼/联吡啶/邻二酚/羧基多齿配位口袋', anchors:['PYR','COOH','OH'], motif:'吡啶-酰肼/亚胺/羧基多齿配位袋' },
+  { id:'emissive',  grp:'func', label:'强固态荧光 / 抗 ACQ',     sub:'优先 AIE 螺旋桨/3D 防π–π聚集核心，避开纯平面暗猝灭', motif:'AIE 螺旋桨 / 3D 防堆积发色核' },
+  { id:'highT1',    grp:'func', label:'浅色低自吸收 / 高 T₁',   sub:'避免深橙红自吸收，保住蓝绿峰并利于敏化 Eu/Tb', motif:'浅色/腙键/环己烷破共轭高 T₁ 单元' },
+  { id:'adsorb',    grp:'func', label:'重金属 / 提铀 / 离子吸附', sub:'优先软碱 —SH、偕胺肟 —CN、—COOH、冠醚与高密度 N 位点', anchors:['SH','CN','COOH','SO3H','CROWN','PYR'], motif:'孔壁 —SH / —CN / —COOH / 冠醚抓取位点' },
+  { id:'postMod',   grp:'func', label:'可后修饰接枝位点',        sub:'成网后孔壁仍保留可进一步衍生化的官能团', anchors:['OH','COOH','BR','CN','SH','NH2','AZO'], motif:'惰性孔壁可衍生官能团' },
+  { id:'chiral',    grp:'func', label:'手性识别 / CPL',          sub:'内置手性中心或轴手性联萘单元', motif:'轴手性 BINOL / 手性二胺/二酰肼' },
+  { id:'redox',     grp:'func', label:'光催化 / 氧化还原 / 光控', sub:'富电子给体–受体 D–A、三嗪、醌羰基或偶氮光开关', anchors:['QUINONE','AZO','TRI_N','PYR'], motif:'D–A 共轭 / 醌 / 偶氮 / 富氮杂环' },
+  { id:'largePore', grp:'pore', label:'大孔道 (LCD ≥ 15 Å)',     sub:'利好客体扩散与大分子包载' },
+  { id:'highSA',    grp:'pore', label:'高比表面积 (SA ≥ 2000)',  sub:'优先理论比表面积 ≥ 2000 m²/g 的高孔隙骨架' },
+  { id:'dim3d',     grp:'pore', label:'3D 开放孔道 (dia/ctn)',   sub:'引入四面体 C4t 节点构筑三维互联孔道', motif:'四面体 C4t 节点（TAM/TAA/SBF/Ada）' },
+  { id:'hetero',    grp:'pore', label:'异孔 / 双孔网络',         sub:'含 C2v 角型连接体切出双孔分化', motif:'C2v 角型连接体 + C3/C6 节点' },
+  { id:'easyCryst', grp:'prac', label:'优先易出晶 / 温和条件',   sub:'优先室温~120 °C 醋酸体系易拿尖锐 PXRD 的动态共价键' },
+  { id:'hasCas',    grp:'prac', label:'只要商业 CAS 现货',       sub:'排除无公开 CAS 的复杂自合成单体' },
+  { id:'hasLit',    grp:'prac', label:'优先有实证文献 / 3D 模型', sub:'优先库内已收录文献配对或已有 MACE-MP-0 弛豫骨架的组合' }
+];
+
+const PERF_PRESETS = [
+  { id:'ln_water',    label:'水相/体液稀土发光传感',   reqs:['water','lnSense','emissive','highT1','easyCryst','hasCas'] },
+  { id:'acid_adsorb', label:'强酸碱耐受 · 重金属/提铀', reqs:['water','acid','base','adsorb','hasCas'] },
+  { id:'aie_fluor',   label:'高亮抗淬灭固态荧光',       reqs:['water','emissive','highT1','hasCas'] },
+  { id:'photocat',    label:'耐酸碱光催化 / 氧化还原', reqs:['acid','base','redox','highSA','hasCas'] },
+  { id:'beginner',    label:'新手首试 · 易出晶大孔现货', reqs:['largePore','easyCryst','hasCas','hasLit'] }
+];
+
 /* 拓扑规则：两种角色的配位数组合 → 网络 */
 const TOPOLOGY = {
   '3-2': { net: 'hcb',   pore: '六边形孔', desc: '经典蜂窝网，最常见的 2D COF' },
